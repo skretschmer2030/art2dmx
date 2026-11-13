@@ -7,6 +7,7 @@
 #include "storage_service.h"
 #include "wifi_manager.h"
 #include "artnet.h"
+#include "scene_manager.h"
 #include "ui.h"
 #include "ui_custom.h"
 
@@ -23,8 +24,11 @@ void app_main(void)
     // 1b. Initialize Wi-Fi Manager and start TaskWifiMgr on Core 0
     ESP_ERROR_CHECK(wifi_manager_init());
 
-    // 1c. Initialize Art-Net UDP receiver and start TaskArtNet on Core 0
+    // 1c. Initialize Art-Net/sACN UDP receiver and start TaskArtNet on Core 0
     ESP_ERROR_CHECK(artnet_init());
+
+    // 1d. Initialize Scene Manager (state machine, masked crossfader, snapshot staging)
+    ESP_ERROR_CHECK(scene_manager_init());
 
     // 2. Initialize ST7701S RGB panel, GT911 touch, and LVGL 9.x
     ESP_ERROR_CHECK(display_lvgl_init());

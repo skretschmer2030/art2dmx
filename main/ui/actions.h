@@ -17,6 +17,9 @@ extern void action_setup_wifi_password_changed(lv_event_t * e);
 extern void action_setup_general_dot2_ip_text_keyboard_show(lv_event_t * e);
 extern void action_setup_general_dot2_ip_text_keyboard_hide(lv_event_t * e);
 extern void action_setup_general_dot2_ip_btn_pressed(lv_event_t * e);
+extern void action_scene_button_short_clicked(lv_event_t * e);
+extern void action_scene_button_long_pressed(lv_event_t * e);
+extern void action_blackout_clicked(lv_event_t * e);
 
 #ifdef __cplusplus
 }

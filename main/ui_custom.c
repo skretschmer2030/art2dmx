@@ -5,6 +5,8 @@
 #include "storage_service.h"
 #include "wifi_manager.h"
 #include "artnet.h"
+#include "scene_manager.h"
+#include "status_indicator.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -422,6 +424,257 @@ static void diag_refresh_timer_cb(lv_timer_t *t)
     update_diag_artnet_labels();
 }
 
+static uint8_t s_store_slot = 0;
+
+static lv_obj_t *get_scene_button(uint8_t slot)
+{
+    lv_obj_t *const btns[STORAGE_MAX_SCENES] = {
+        objects.obj1__scene_button, objects.obj2__scene_button, objects.obj3__scene_button,  objects.obj4__scene_button,
+        objects.obj5__scene_button, objects.obj6__scene_button, objects.obj7__scene_button,  objects.obj8__scene_button,
+        objects.obj9__scene_button, objects.obj10__scene_button, objects.obj11__scene_button, objects.obj12__scene_button,
+    };
+    return (slot < STORAGE_MAX_SCENES) ? btns[slot] : NULL;
+}
+
+static lv_obj_t *get_scene_label(uint8_t slot)
+{
+    lv_obj_t *const lbls[STORAGE_MAX_SCENES] = {
+        objects.obj1__scene_name_lbl, objects.obj2__scene_name_lbl, objects.obj3__scene_name_lbl,  objects.obj4__scene_name_lbl,
+        objects.obj5__scene_name_lbl, objects.obj6__scene_name_lbl, objects.obj7__scene_name_lbl,  objects.obj8__scene_name_lbl,
+        objects.obj9__scene_name_lbl, objects.obj10__scene_name_lbl, objects.obj11__scene_name_lbl, objects.obj12__scene_name_lbl,
+    };
+    return (slot < STORAGE_MAX_SCENES) ? lbls[slot] : NULL;
+}
+
+void ui_custom_update_scene_buttons(void)
+{
+    scene_manager_state_t st;
+    scene_manager_get_state(&st);
+
+    for (uint8_t i = 0; i < STORAGE_MAX_SCENES; i++) {
+        lv_obj_t *btn = get_scene_button(i);
+        lv_obj_t *lbl = get_scene_label(i);
+        scene_meta_t meta;
+        if (storage_get_scene_meta(i, &meta) != ESP_OK) {
+            continue;
+        }
+
+        if (lbl) {
+            if (meta.is_empty) {
+                lv_label_set_text_fmt(lbl, "+ Slot %u", (unsigned)(i + 1));
+            } else {
+                lv_label_set_text(lbl, meta.name);
+            }
+        }
+
+        if (btn) {
+            bool is_active = (st.source_mode == SCENE_SOURCE_STANDALONE && st.active_slot == i);
+            if (is_active) {
+                lv_obj_set_style_border_width(btn, 3, LV_PART_MAIN | LV_STATE_DEFAULT);
+                lv_obj_set_style_border_color(btn, lv_color_hex(0x00E5FF), LV_PART_MAIN | LV_STATE_DEFAULT);
+            } else {
+                lv_obj_set_style_border_width(btn, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
+                lv_obj_set_style_border_color(btn, lv_color_hex(0x334155), LV_PART_MAIN | LV_STATE_DEFAULT);
+            }
+        }
+    }
+}
+
+static void show_main_keyboard(bool show)
+{
+    lv_obj_t *modal = objects.setup_wifi_scanning_spinner_container_1;
+    if (objects.main_keyboard) {
+        if (show) {
+            lv_keyboard_set_mode(objects.main_keyboard, LV_KEYBOARD_MODE_TEXT_LOWER);
+            lv_keyboard_set_textarea(objects.main_keyboard, objects.scene_store_name_text);
+            lv_obj_remove_flag(objects.main_keyboard, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_foreground(objects.main_keyboard);
+        } else {
+            lv_obj_add_flag(objects.main_keyboard, LV_OBJ_FLAG_HIDDEN);
+            lv_keyboard_set_textarea(objects.main_keyboard, NULL);
+        }
+    }
+    if (modal) {
+        if (show) {
+            lv_obj_set_style_flex_main_place(modal, LV_FLEX_ALIGN_START, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_pad_top(modal, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
+        } else {
+            lv_obj_set_style_flex_main_place(modal, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_pad_top(modal, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+        }
+    }
+}
+
+void ui_custom_open_scene_store_modal(uint8_t slot)
+{
+    s_store_slot = slot;
+    scene_manager_capture_staging();
+
+    scene_meta_t meta;
+    if (storage_get_scene_meta(slot, &meta) != ESP_OK) {
+        return;
+    }
+
+    if (objects.scene_store_title_lbl) {
+        lv_label_set_text_fmt(objects.scene_store_title_lbl, "Store Scene #%02u", (unsigned)(slot + 1));
+    }
+    if (objects.scene_store_name_text) {
+        lv_textarea_set_text(objects.scene_store_name_text, meta.is_empty ? "" : meta.name);
+        lv_obj_remove_state(objects.scene_store_name_text, LV_STATE_FOCUSED);
+    }
+
+    lv_obj_t *const checks[] = {
+        objects.scene_store_all_check,
+        objects.scene_store_mh_check,
+        objects.scene_store_spots_check,
+        objects.scene_store_front_check,
+        objects.scene_store_back_check,
+        objects.scene_store_effect_check,
+    };
+    for (size_t i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) {
+        if (checks[i]) {
+            lv_obj_add_state(checks[i], LV_STATE_CHECKED);
+        }
+    }
+
+    show_main_keyboard(false);
+
+    if (objects.setup_wifi_scanning_spinner_container_1) {
+        lv_obj_remove_flag(objects.setup_wifi_scanning_spinner_container_1, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(objects.setup_wifi_scanning_spinner_container_1);
+    }
+}
+
+static void close_scene_store_modal(void)
+{
+    show_main_keyboard(false);
+    if (objects.scene_store_name_text) {
+        lv_obj_remove_state(objects.scene_store_name_text, LV_STATE_FOCUSED);
+    }
+    if (objects.setup_wifi_scanning_spinner_container_1) {
+        lv_obj_add_flag(objects.setup_wifi_scanning_spinner_container_1, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void scene_store_name_event_cb(lv_event_t *e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_FOCUSED) {
+        show_main_keyboard(true);
+    } else if (code == LV_EVENT_READY || code == LV_EVENT_CANCEL || code == LV_EVENT_DEFOCUSED) {
+        show_main_keyboard(false);
+        if (objects.scene_store_name_text) {
+            lv_obj_remove_state(objects.scene_store_name_text, LV_STATE_FOCUSED);
+        }
+    }
+}
+
+static void scene_store_all_check_cb(lv_event_t *e)
+{
+    (void)e;
+    if (!objects.scene_store_all_check) {
+        return;
+    }
+    bool all = lv_obj_has_state(objects.scene_store_all_check, LV_STATE_CHECKED);
+    lv_obj_t *const groups[] = {
+        objects.scene_store_mh_check,
+        objects.scene_store_spots_check,
+        objects.scene_store_front_check,
+        objects.scene_store_back_check,
+        objects.scene_store_effect_check,
+    };
+    for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {
+        if (groups[i]) {
+            if (all) {
+                lv_obj_add_state(groups[i], LV_STATE_CHECKED);
+            } else {
+                lv_obj_remove_state(groups[i], LV_STATE_CHECKED);
+            }
+        }
+    }
+}
+
+static void scene_store_group_check_cb(lv_event_t *e)
+{
+    (void)e;
+    if (!objects.scene_store_all_check) {
+        return;
+    }
+    lv_obj_t *const groups[] = {
+        objects.scene_store_mh_check,
+        objects.scene_store_spots_check,
+        objects.scene_store_front_check,
+        objects.scene_store_back_check,
+        objects.scene_store_effect_check,
+    };
+    bool all_checked = true;
+    for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {
+        if (groups[i] && !lv_obj_has_state(groups[i], LV_STATE_CHECKED)) {
+            all_checked = false;
+            break;
+        }
+    }
+    if (all_checked) {
+        lv_obj_add_state(objects.scene_store_all_check, LV_STATE_CHECKED);
+    } else {
+        lv_obj_remove_state(objects.scene_store_all_check, LV_STATE_CHECKED);
+    }
+}
+
+static void scene_store_cancel_cb(lv_event_t *e)
+{
+    (void)e;
+    close_scene_store_modal();
+}
+
+static void scene_store_save_cb(lv_event_t *e)
+{
+    (void)e;
+    const char *name = objects.scene_store_name_text
+                           ? lv_textarea_get_text(objects.scene_store_name_text)
+                           : "";
+
+    uint8_t group_bits = 0;
+    if (objects.scene_store_all_check &&
+        lv_obj_has_state(objects.scene_store_all_check, LV_STATE_CHECKED)) {
+        group_bits = 0xFF;
+    } else {
+        if (objects.scene_store_mh_check && lv_obj_has_state(objects.scene_store_mh_check, LV_STATE_CHECKED)) {
+            group_bits |= (1U << 0);
+        }
+        if (objects.scene_store_spots_check && lv_obj_has_state(objects.scene_store_spots_check, LV_STATE_CHECKED)) {
+            group_bits |= (1U << 1);
+        }
+        if (objects.scene_store_front_check && lv_obj_has_state(objects.scene_store_front_check, LV_STATE_CHECKED)) {
+            group_bits |= (1U << 2);
+        }
+        if (objects.scene_store_back_check && lv_obj_has_state(objects.scene_store_back_check, LV_STATE_CHECKED)) {
+            group_bits |= (1U << 3);
+        }
+        if (objects.scene_store_effect_check && lv_obj_has_state(objects.scene_store_effect_check, LV_STATE_CHECKED)) {
+            group_bits |= (1U << 4);
+        }
+    }
+
+    scene_manager_save_staged(s_store_slot, name, group_bits);
+    close_scene_store_modal();
+    ui_custom_update_scene_buttons();
+}
+
+static void scene_mgr_ui_event_handler(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)arg;
+    (void)base;
+    (void)id;
+    (void)data;
+
+    if (!display_lvgl_lock(100)) {
+        return;
+    }
+    ui_custom_update_scene_buttons();
+    display_lvgl_unlock();
+}
+
 void ui_custom_init(void)
 {
     style_setup_tabview(objects.setup_tab_view);
@@ -455,8 +708,40 @@ void ui_custom_init(void)
 
     esp_event_handler_instance_register(
         WIFI_MGR_EVENTS, ESP_EVENT_ANY_ID, wifi_mgr_ui_event_handler, NULL, NULL);
+    esp_event_handler_instance_register(
+        SCENE_EVENTS, ESP_EVENT_ANY_ID, scene_mgr_ui_event_handler, NULL, NULL);
+
+    ui_custom_update_scene_buttons();
+
+    /* Wire up Store Scene modal controls */
+    if (objects.scene_store_name_text) {
+        lv_obj_add_event_cb(objects.scene_store_name_text, scene_store_name_event_cb, LV_EVENT_ALL, NULL);
+    }
+    if (objects.scene_store_all_check) {
+        lv_obj_add_event_cb(objects.scene_store_all_check, scene_store_all_check_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    }
+    lv_obj_t *const group_checks[] = {
+        objects.scene_store_mh_check,
+        objects.scene_store_spots_check,
+        objects.scene_store_front_check,
+        objects.scene_store_back_check,
+        objects.scene_store_effect_check,
+    };
+    for (size_t i = 0; i < sizeof(group_checks) / sizeof(group_checks[0]); i++) {
+        if (group_checks[i]) {
+            lv_obj_add_event_cb(group_checks[i], scene_store_group_check_cb, LV_EVENT_VALUE_CHANGED, NULL);
+        }
+    }
+    if (objects.scene_store_cancel_btn) {
+        lv_obj_add_event_cb(objects.scene_store_cancel_btn, scene_store_cancel_cb, LV_EVENT_CLICKED, NULL);
+    }
+    if (objects.scene_store_save_btn) {
+        lv_obj_add_event_cb(objects.scene_store_save_btn, scene_store_save_cb, LV_EVENT_CLICKED, NULL);
+    }
 
     /* Periodic (1 s) refresh of live sACN diagnostics (runs in LVGL task context) */
     update_diag_artnet_labels();
     lv_timer_create(diag_refresh_timer_cb, 1000, NULL);
+
+    status_indicator_init();
 }

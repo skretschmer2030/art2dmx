@@ -56,14 +56,20 @@ static void init_defaults_in_ram(void)
     s_device_cfg.wifi_enabled            = true;
     s_device_cfg.wifi_mode               = 0;
 
-    // Default 6 preset slots from spec
+    // Default 12 preset slots
     const scene_meta_t default_scenes[STORAGE_MAX_SCENES] = {
-        { .id = 1, .name = "Warmweiss Buehne", .fade_ms = 2000, .color_hex = 0xFFB300, .is_empty = false },
-        { .id = 2, .name = "Party Rot",        .fade_ms = 0,    .color_hex = 0xF43F5E, .is_empty = false },
-        { .id = 3, .name = "MH Position 1",    .fade_ms = 1500, .color_hex = 0x00E5FF, .is_empty = false },
-        { .id = 4, .name = "Band Solo",        .fade_ms = 2000, .color_hex = 0x8B5CF6, .is_empty = false },
-        { .id = 5, .name = "Pausenlicht",      .fade_ms = 2500, .color_hex = 0x10B981, .is_empty = false },
-        { .id = 6, .name = "Slot 6",           .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 1,  .name = "Warmweiss Buehne", .fade_ms = 2000, .color_hex = 0xFFB300, .is_empty = false },
+        { .id = 2,  .name = "Party Rot",        .fade_ms = 0,    .color_hex = 0xF43F5E, .is_empty = false },
+        { .id = 3,  .name = "MH Position 1",    .fade_ms = 1500, .color_hex = 0x00E5FF, .is_empty = false },
+        { .id = 4,  .name = "Band Solo",        .fade_ms = 2000, .color_hex = 0x8B5CF6, .is_empty = false },
+        { .id = 5,  .name = "Pausenlicht",      .fade_ms = 2500, .color_hex = 0x10B981, .is_empty = false },
+        { .id = 6,  .name = "Slot 6",           .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 7,  .name = "Slot 7",           .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 8,  .name = "Slot 8",           .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 9,  .name = "Slot 9",           .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 10, .name = "Slot 10",          .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 11, .name = "Slot 11",          .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 12, .name = "Slot 12",          .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
     };
     memcpy(s_scene_meta, default_scenes, sizeof(default_scenes));
 
@@ -78,11 +84,11 @@ static void init_defaults_in_ram(void)
         }
     }
 
-    // Default fragmented fixture groups from spec Section 3.2
+    // Default fixture groups (bit 0=MH, 1=Spots, 2=Front, 3=Back, 4=Effect)
     memset(s_groups, 0, sizeof(s_groups));
 
     s_groups[0].id = 1;
-    snprintf(s_groups[0].name, sizeof(s_groups[0].name), "Moving Heads");
+    snprintf(s_groups[0].name, sizeof(s_groups[0].name), "MH");
     s_groups[0].ranges[0] = (dmx_channel_range_t){ .start = 49,  .end = 64 };
     s_groups[0].ranges[1] = (dmx_channel_range_t){ .start = 81,  .end = 96 };
     s_groups[0].ranges[2] = (dmx_channel_range_t){ .start = 120, .end = 135 };
@@ -91,20 +97,27 @@ static void init_defaults_in_ram(void)
     s_groups[0].single_count = 1;
 
     s_groups[1].id = 2;
-    snprintf(s_groups[1].name, sizeof(s_groups[1].name), "Front Light");
-    s_groups[1].ranges[0] = (dmx_channel_range_t){ .start = 1,  .end = 12 };
-    s_groups[1].ranges[1] = (dmx_channel_range_t){ .start = 30, .end = 34 };
-    s_groups[1].range_count = 2;
-    s_groups[1].single_count = 0;
+    snprintf(s_groups[1].name, sizeof(s_groups[1].name), "Spots");
+    s_groups[1].ranges[0] = (dmx_channel_range_t){ .start = 29,  .end = 48 };
+    s_groups[1].range_count = 1;
 
     s_groups[2].id = 3;
-    snprintf(s_groups[2].name, sizeof(s_groups[2].name), "Back / FX");
-    s_groups[2].ranges[0] = (dmx_channel_range_t){ .start = 13,  .end = 28 };
-    s_groups[2].ranges[1] = (dmx_channel_range_t){ .start = 100, .end = 115 };
+    snprintf(s_groups[2].name, sizeof(s_groups[2].name), "Front");
+    s_groups[2].ranges[0] = (dmx_channel_range_t){ .start = 1,  .end = 12 };
+    s_groups[2].ranges[1] = (dmx_channel_range_t){ .start = 30, .end = 34 };
     s_groups[2].range_count = 2;
-    s_groups[2].single_channels[0] = 150;
-    s_groups[2].single_channels[1] = 151;
-    s_groups[2].single_count = 2;
+
+    s_groups[3].id = 4;
+    snprintf(s_groups[3].name, sizeof(s_groups[3].name), "Back");
+    s_groups[3].ranges[0] = (dmx_channel_range_t){ .start = 13,  .end = 28 };
+    s_groups[3].ranges[1] = (dmx_channel_range_t){ .start = 100, .end = 115 };
+    s_groups[3].range_count = 2;
+
+    s_groups[4].id = 5;
+    snprintf(s_groups[4].name, sizeof(s_groups[4].name), "Effect");
+    s_groups[4].single_channels[0] = 150;
+    s_groups[4].single_channels[1] = 151;
+    s_groups[4].single_count = 2;
 }
 
 /* --------------------------------------------------------------------------

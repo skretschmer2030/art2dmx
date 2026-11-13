@@ -69,6 +69,12 @@ esp_err_t artnet_set_failover_timeout(uint16_t timeout_ms);
 void artnet_get_status(artnet_status_t *out_status);
 
 /**
+ * @brief Lightweight getter for the Top-bar status LED/label (avoids copying the 112-byte status struct).
+ * @return true if sACN link is currently online.
+ */
+bool artnet_get_link_info(uint32_t *out_fps, uint32_t *out_rx_packets);
+
+/**
  * @brief Fast critical-section copy of the 512-byte DMX array (plus optional online flag)
  *        for TaskDmxOut and Scene Recorder.
  */

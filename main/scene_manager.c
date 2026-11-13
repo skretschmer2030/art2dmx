@@ -1,0 +1,298 @@
+#include "scene_manager.h"
+
+#include <string.h>
+#include "freertos/FreeRTOS.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+
+#include "artnet.h"
+
+static const char *TAG = "scene_mgr";
+
+ESP_EVENT_DEFINE_BASE(SCENE_EVENTS);
+
+typedef struct {
+    uint8_t start_values[DMX_UNIVERSE_SIZE];
+    uint8_t target_values[DMX_UNIVERSE_SIZE];
+    uint8_t active_mask[DMX_MASK_BYTES];
+    int64_t start_time_us;
+    int64_t duration_us;
+    bool    is_fading;
+} fader_engine_t;
+
+static portMUX_TYPE          s_mux = portMUX_INITIALIZER_UNLOCKED;
+static scene_manager_state_t s_state;
+static uint8_t               s_output_buf[DMX_UNIVERSE_SIZE];
+static uint8_t               s_frozen_snapshot[DMX_UNIVERSE_SIZE];
+static fader_engine_t        s_fader;
+
+static void start_fader_locked(const dmx_preset_file_t *preset, uint32_t fade_ms)
+{
+    memcpy(s_fader.start_values, s_output_buf, DMX_UNIVERSE_SIZE);
+    memcpy(s_fader.target_values, preset->dmx_values, DMX_UNIVERSE_SIZE);
+    memcpy(s_fader.active_mask, preset->channel_mask, DMX_MASK_BYTES);
+
+    if (fade_ms == 0) {
+        for (int ch = 0; ch < DMX_UNIVERSE_SIZE; ch++) {
+            if (preset->channel_mask[ch / 8] & (1U << (ch % 8))) {
+                s_output_buf[ch] = preset->dmx_values[ch];
+            }
+        }
+        s_fader.is_fading = false;
+        s_state.is_fading = false;
+        return;
+    }
+
+    s_fader.start_time_us = esp_timer_get_time();
+    s_fader.duration_us = (int64_t)fade_ms * 1000LL;
+    s_fader.is_fading = true;
+    s_state.is_fading = true;
+}
+
+static void artnet_event_handler(void *arg, esp_event_base_t event_base,
+                                 int32_t event_id, void *event_data)
+{
+    (void)arg;
+    (void)event_base;
+    (void)event_data;
+
+    if (event_id == ARTNET_EVENT_ONLINE) {
+        taskENTER_CRITICAL(&s_mux);
+        s_state.source_mode = SCENE_SOURCE_LIVE_SACN;
+        s_fader.is_fading = false;
+        s_state.is_fading = false;
+        taskEXIT_CRITICAL(&s_mux);
+
+        ESP_LOGI(TAG, "Failover -> LIVE_SACN");
+        esp_event_post(SCENE_EVENTS, SCENE_EVENT_STATE_CHANGED, NULL, 0, 0);
+    } else if (event_id == ARTNET_EVENT_OFFLINE) {
+        device_config_t cfg;
+        storage_get_device_config(&cfg);
+
+        uint8_t fallback_slot = 0;
+        if (cfg.default_fallback_scene >= 1 && cfg.default_fallback_scene <= STORAGE_MAX_SCENES) {
+            fallback_slot = (uint8_t)(cfg.default_fallback_scene - 1);
+        }
+
+        scene_meta_t meta;
+        dmx_preset_file_t preset;
+        bool has_fallback = (storage_get_scene_meta(fallback_slot, &meta) == ESP_OK &&
+                             !meta.is_empty &&
+                             storage_load_preset(fallback_slot, &preset) == ESP_OK);
+
+        taskENTER_CRITICAL(&s_mux);
+        s_state.source_mode = SCENE_SOURCE_STANDALONE;
+        if (has_fallback) {
+            s_state.active_slot = fallback_slot;
+            uint32_t fade_ms = cfg.auto_fade_on_failover ? meta.fade_ms : 0;
+            start_fader_locked(&preset, fade_ms);
+        }
+        taskEXIT_CRITICAL(&s_mux);
+
+        ESP_LOGW(TAG, "Failover -> STANDALONE (fallback slot #%u)", (unsigned)(fallback_slot + 1));
+        esp_event_post(SCENE_EVENTS, SCENE_EVENT_STATE_CHANGED, NULL, 0, 0);
+    }
+}
+
+esp_err_t scene_manager_init(void)
+{
+    memset(&s_state, 0, sizeof(s_state));
+    memset(s_output_buf, 0, sizeof(s_output_buf));
+    memset(s_frozen_snapshot, 0, sizeof(s_frozen_snapshot));
+    memset(&s_fader, 0, sizeof(s_fader));
+
+    device_config_t cfg;
+    storage_get_device_config(&cfg);
+
+    uint8_t init_slot = 0;
+    if (cfg.last_active_scene >= 1 && cfg.last_active_scene <= STORAGE_MAX_SCENES) {
+        init_slot = (uint8_t)(cfg.last_active_scene - 1);
+    }
+
+    scene_meta_t meta;
+    dmx_preset_file_t preset;
+    if (storage_get_scene_meta(init_slot, &meta) == ESP_OK &&
+        !meta.is_empty &&
+        storage_load_preset(init_slot, &preset) == ESP_OK) {
+        start_fader_locked(&preset, 0);
+        s_state.active_slot = init_slot;
+    } else {
+        s_state.active_slot = 0xFF;
+    }
+
+    artnet_status_t st;
+    artnet_get_status(&st);
+    s_state.source_mode = st.online ? SCENE_SOURCE_LIVE_SACN : SCENE_SOURCE_STANDALONE;
+
+    ESP_ERROR_CHECK(esp_event_handler_register(ARTNET_EVENTS, ESP_EVENT_ANY_ID,
+                                               &artnet_event_handler, NULL));
+
+    ESP_LOGI(TAG, "Initialized (mode=%s, active_slot=%u)",
+             (s_state.source_mode == SCENE_SOURCE_LIVE_SACN) ? "LIVE_SACN" : "STANDALONE",
+             (unsigned)s_state.active_slot);
+    return ESP_OK;
+}
+
+esp_err_t scene_manager_recall(uint8_t slot_index)
+{
+    if (slot_index >= STORAGE_MAX_SCENES) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    scene_meta_t meta;
+    dmx_preset_file_t preset;
+    ESP_ERROR_CHECK_WITHOUT_ABORT(storage_get_scene_meta(slot_index, &meta));
+    if (meta.is_empty) {
+        ESP_LOGW(TAG, "Recall ignored: slot #%u is empty", (unsigned)(slot_index + 1));
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    esp_err_t err = storage_load_preset(slot_index, &preset);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    taskENTER_CRITICAL(&s_mux);
+    /* If currently in LIVE_SACN, snapshot live sACN into s_output_buf as crossfade start */
+    if (s_state.source_mode == SCENE_SOURCE_LIVE_SACN) {
+        bool online = false;
+        artnet_get_dmx(s_output_buf, &online);
+    }
+    s_state.source_mode = SCENE_SOURCE_STANDALONE;
+    s_state.active_slot = slot_index;
+    start_fader_locked(&preset, meta.fade_ms);
+    taskEXIT_CRITICAL(&s_mux);
+
+    ESP_LOGI(TAG, "Recalled slot #%u '%s' (fade=%lu ms)",
+             (unsigned)(slot_index + 1), meta.name, (unsigned long)meta.fade_ms);
+    esp_event_post(SCENE_EVENTS, SCENE_EVENT_STATE_CHANGED, NULL, 0, 0);
+    return ESP_OK;
+}
+
+esp_err_t scene_manager_capture_staging(void)
+{
+    bool sacn_online = false;
+    uint8_t sacn_buf[DMX_UNIVERSE_SIZE];
+    artnet_get_dmx(sacn_buf, &sacn_online);
+
+    taskENTER_CRITICAL(&s_mux);
+    if (sacn_online) {
+        memcpy(s_frozen_snapshot, sacn_buf, DMX_UNIVERSE_SIZE);
+    } else {
+        memcpy(s_frozen_snapshot, s_output_buf, DMX_UNIVERSE_SIZE);
+    }
+    taskEXIT_CRITICAL(&s_mux);
+
+    ESP_LOGI(TAG, "Captured staging snapshot (source=%s, ch1..4=[%u,%u,%u,%u])",
+             sacn_online ? "sACN" : "standalone",
+             (unsigned)s_frozen_snapshot[0], (unsigned)s_frozen_snapshot[1],
+             (unsigned)s_frozen_snapshot[2], (unsigned)s_frozen_snapshot[3]);
+    return ESP_OK;
+}
+
+esp_err_t scene_manager_save_staged(uint8_t slot_index,
+                                    const char *name,
+                                    uint8_t group_selection_bits)
+{
+    if (slot_index >= STORAGE_MAX_SCENES) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    scene_meta_t meta;
+    if (storage_get_scene_meta(slot_index, &meta) != ESP_OK) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    if (name != NULL && name[0] != '\0') {
+        snprintf(meta.name, sizeof(meta.name), "%s", name);
+    } else if (meta.is_empty || meta.name[0] == '\0') {
+        snprintf(meta.name, sizeof(meta.name), "Scene %u", (unsigned)(slot_index + 1));
+    }
+    meta.is_empty = false;
+
+    dmx_preset_file_t preset;
+    taskENTER_CRITICAL(&s_mux);
+    memcpy(preset.dmx_values, s_frozen_snapshot, DMX_UNIVERSE_SIZE);
+    taskEXIT_CRITICAL(&s_mux);
+
+    storage_build_channel_mask(group_selection_bits, preset.channel_mask);
+
+    esp_err_t err = storage_save_preset_async(slot_index, &preset, &meta);
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "Saved slot #%u '%s' (groups=0x%02X)",
+                 (unsigned)(slot_index + 1), meta.name, (unsigned)group_selection_bits);
+        esp_event_post(SCENE_EVENTS, SCENE_EVENT_SAVED, &slot_index, sizeof(slot_index), 0);
+    }
+    return err;
+}
+
+void scene_manager_set_blackout(bool enabled)
+{
+    taskENTER_CRITICAL(&s_mux);
+    s_state.blackout = enabled;
+    taskEXIT_CRITICAL(&s_mux);
+
+    ESP_LOGI(TAG, "Blackout %s", enabled ? "ON" : "OFF");
+    esp_event_post(SCENE_EVENTS, SCENE_EVENT_STATE_CHANGED, NULL, 0, 0);
+}
+
+void scene_manager_get_state(scene_manager_state_t *out_state)
+{
+    if (out_state == NULL) {
+        return;
+    }
+
+    taskENTER_CRITICAL(&s_mux);
+    *out_state = s_state;
+    taskEXIT_CRITICAL(&s_mux);
+}
+
+void scene_manager_render_frame(uint8_t out_dmx_512[DMX_UNIVERSE_SIZE])
+{
+    if (out_dmx_512 == NULL) {
+        return;
+    }
+
+    bool blackout;
+    scene_source_mode_t mode;
+
+    taskENTER_CRITICAL(&s_mux);
+    blackout = s_state.blackout;
+    mode = s_state.source_mode;
+
+    if (!blackout && mode == SCENE_SOURCE_STANDALONE && s_fader.is_fading) {
+        int64_t elapsed = esp_timer_get_time() - s_fader.start_time_us;
+        float progress = (s_fader.duration_us > 0)
+                         ? ((float)elapsed / (float)s_fader.duration_us)
+                         : 1.0f;
+        if (progress >= 1.0f) {
+            progress = 1.0f;
+        } else if (progress < 0.0f) {
+            progress = 0.0f;
+        }
+
+        for (int ch = 0; ch < DMX_UNIVERSE_SIZE; ch++) {
+            if (s_fader.active_mask[ch / 8] & (1U << (ch % 8))) {
+                int16_t delta = (int16_t)s_fader.target_values[ch] - (int16_t)s_fader.start_values[ch];
+                s_output_buf[ch] = (uint8_t)(s_fader.start_values[ch] + (int16_t)(delta * progress));
+            }
+        }
+
+        if (progress >= 1.0f) {
+            s_fader.is_fading = false;
+            s_state.is_fading = false;
+        }
+    }
+
+    if (!blackout && mode == SCENE_SOURCE_STANDALONE) {
+        memcpy(out_dmx_512, s_output_buf, DMX_UNIVERSE_SIZE);
+    }
+    taskEXIT_CRITICAL(&s_mux);
+
+    if (blackout) {
+        memset(out_dmx_512, 0, DMX_UNIVERSE_SIZE);
+    } else if (mode == SCENE_SOURCE_LIVE_SACN) {
+        bool online = false;
+        artnet_get_dmx(out_dmx_512, &online);
+    }
+}

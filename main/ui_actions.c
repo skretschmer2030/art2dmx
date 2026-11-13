@@ -7,6 +7,8 @@
 #include "ui/screens.h"
 #include "wifi_manager.h"
 #include "artnet.h"
+#include "scene_manager.h"
+#include "ui_custom.h"
 
 #include <stdio.h>
 
@@ -150,4 +152,49 @@ void action_setup_wifi_password_changed(lv_event_t *e) {
     } else {
         lv_obj_add_state(objects.setup_wifi_connect_btn, LV_STATE_DISABLED);
     }
+}
+
+static int find_scene_slot_from_event(lv_event_t *e)
+{
+    if (!e) {
+        return -1;
+    }
+    lv_obj_t *target = lv_event_get_target_obj(e);
+    lv_obj_t *const btns[STORAGE_MAX_SCENES] = {
+        objects.obj1__scene_button, objects.obj2__scene_button, objects.obj3__scene_button,  objects.obj4__scene_button,
+        objects.obj5__scene_button, objects.obj6__scene_button, objects.obj7__scene_button,  objects.obj8__scene_button,
+        objects.obj9__scene_button, objects.obj10__scene_button, objects.obj11__scene_button, objects.obj12__scene_button,
+    };
+    for (int i = 0; i < STORAGE_MAX_SCENES; i++) {
+        if (btns[i] && btns[i] == target) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void action_scene_button_short_clicked(lv_event_t *e) {
+    int slot = find_scene_slot_from_event(e);
+    if (slot < 0) {
+        return;
+    }
+    scene_manager_recall((uint8_t)slot);
+    ui_custom_update_scene_buttons();
+}
+
+void action_scene_button_long_pressed(lv_event_t *e) {
+    int slot = find_scene_slot_from_event(e);
+    if (slot < 0) {
+        return;
+    }
+    ui_custom_open_scene_store_modal((uint8_t)slot);
+}
+
+void action_blackout_clicked(lv_event_t *e) {
+    if (!e) {
+        return;
+    }
+    lv_obj_t *btn = lv_event_get_target_obj(e);
+    bool blackout = btn ? lv_obj_has_state(btn, LV_STATE_CHECKED) : false;
+    scene_manager_set_blackout(blackout);
 }

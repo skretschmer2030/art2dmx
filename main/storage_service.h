@@ -8,8 +8,8 @@
 extern "C" {
 #endif
 
-#define STORAGE_MAX_SCENES          6
-#define STORAGE_MAX_GROUPS          4
+#define STORAGE_MAX_SCENES          12
+#define STORAGE_MAX_GROUPS          5
 #define STORAGE_MAX_RANGES          4
 #define STORAGE_MAX_SINGLE_CHS      4
 #define DMX_UNIVERSE_SIZE           512

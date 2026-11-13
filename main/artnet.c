@@ -569,6 +569,27 @@ void artnet_get_status(artnet_status_t *out_status)
     taskEXIT_CRITICAL(&s_bb_mux);
 }
 
+bool artnet_get_link_info(uint32_t *out_fps, uint32_t *out_rx_packets)
+{
+    bool online;
+    uint32_t fps;
+    uint32_t rx;
+
+    taskENTER_CRITICAL(&s_bb_mux);
+    online = s_status.online;
+    fps = s_status.fps;
+    rx = s_status.rx_dmx_packets;
+    taskEXIT_CRITICAL(&s_bb_mux);
+
+    if (out_fps != NULL) {
+        *out_fps = fps;
+    }
+    if (out_rx_packets != NULL) {
+        *out_rx_packets = rx;
+    }
+    return online;
+}
+
 void artnet_get_dmx(uint8_t *out_dmx_512, bool *out_online)
 {
     taskENTER_CRITICAL(&s_bb_mux);
