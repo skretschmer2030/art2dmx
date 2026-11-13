@@ -20,7 +20,10 @@
       "extensions": [
         "espressif.esp-idf-extension",
         "ms-vscode.cpptools",
-        "ms-vscode.cmake-tools"
+        "ms-vscode.cmake-tools",
+        "donjayamanne.githistory",
+        "mhutchie.git-graph",
+        "Google.google-antigravity"
       ]
     }
   },
@@ -29,5 +32,6 @@
     "-v",
     "/dev:/dev"
   ],
+  "postCreateCommand": "git config --global --add safe.directory /workspaces/art2dmx",
   "userEnvProbe": "loginInteractiveShell"
 }
