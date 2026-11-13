@@ -8,6 +8,7 @@
 #include "wifi_manager.h"
 #include "artnet.h"
 #include "scene_manager.h"
+#include "dmx_engine.h"
 #include "ui.h"
 #include "ui_custom.h"
 
@@ -29,6 +30,9 @@ void app_main(void)
 
     // 1d. Initialize Scene Manager (state machine, masked crossfader, snapshot staging)
     ESP_ERROR_CHECK(scene_manager_init());
+
+    // 1e. Initialize DMX512 output on UART_NUM_1 and start TaskDmxOut (Core 0, 40 Hz)
+    ESP_ERROR_CHECK(dmx_engine_init());
 
     // 2. Initialize ST7701S RGB panel, GT911 touch, and LVGL 9.x
     ESP_ERROR_CHECK(display_lvgl_init());

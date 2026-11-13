@@ -16,8 +16,20 @@
 
 Because your board is the standalone display/MCU unit (*ohne Bodenschale*, without the rear AC-DC / relay enclosure), all rear connectors are directly accessible:
 
-### A. 8-Pin Header (2.54 mm / Board-to-Board Expansion Header)
-Originally designed to plug into the optional rear power/relay module, this 8-pin header exposes **+5V power** and **three raw 3.3V logic-level GPIOs (`GPIO40`, `GPIO2`, `GPIO1`)** alongside `UART0`:
+### A. 8-Pin Header `H1` (2×4, 2.54 mm / Board-to-Board Expansion Header)
+Originally designed to plug into the optional rear power/relay module, this **2×4 (2.54 mm pitch)** female header exposes **+5V power** (direct 5 V rail) and **three raw 3.3V logic-level GPIOs (`GPIO40`, `GPIO2`, `GPIO1`)** alongside `UART0`.
+
+Looking at the back of the PCB (`H1` in the bottom-right, USB-C on the left):
+
+```text
+  Left col       Right col
+┌──────────────┬──────────────┐
+│ GND          │ GND          │  ← Top
+│ GPIO40 (L1)  │ RXD (GPIO44) │  ← 2nd row
+│ GPIO2  (L2)  │ TXD (GPIO43) │  ← 3rd row
+│ GPIO1  (L3)  │ 5V           │  ← Bottom
+└──────────────┴──────────────┘
+```
 
 | Pin | Label | ESP32-S3 Pin | Signal Description |
 | :-- | :---- | :----------- | :----------------- |
