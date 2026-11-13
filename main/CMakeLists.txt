@@ -1,0 +1,5 @@
+file(GLOB_RECURSE UI_SRCS "ui/*.c")
+
+idf_component_register(SRCS "main.c" "display.c" "storage_service.c" "ui_actions.c" "ui_custom.c" ${UI_SRCS}
+                       INCLUDE_DIRS "." "ui"
+                       REQUIRES esp_lcd esp_driver_gpio esp_driver_ledc esp_driver_i2c esp_psram esp_timer nvs_flash spiffs)

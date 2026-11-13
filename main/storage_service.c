@@ -1,0 +1,483 @@
+#include "storage_service.h"
+
+#include <stdio.h>
+#include <string.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "esp_check.h"
+#include "esp_log.h"
+#include "esp_spiffs.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+
+static const char *TAG = "storage";
+
+#define NVS_NS_CONFIG       "art2dmx_cfg"
+#define NVS_NS_SCENES       "art2dmx_scn"
+#define CONFIG_VERSION      2
+
+typedef enum {
+    STORAGE_JOB_SAVE_DEVICE_CFG = 1,
+    STORAGE_JOB_SAVE_SCENE_META,
+    STORAGE_JOB_SAVE_PRESET_BLOB,
+} storage_job_type_t;
+
+typedef struct {
+    storage_job_type_t type;
+    uint8_t            slot_index;
+} storage_job_t;
+
+static SemaphoreHandle_t s_cache_mutex = NULL;
+static QueueHandle_t s_storage_queue = NULL;
+static bool s_spiffs_mounted = false;
+
+// In-RAM cached state for zero-latency access by UI and Core 0 engines
+static device_config_t   s_device_cfg;
+static scene_meta_t      s_scene_meta[STORAGE_MAX_SCENES];
+static dmx_preset_file_t s_presets[STORAGE_MAX_SCENES];
+static fixture_group_t   s_groups[STORAGE_MAX_GROUPS];
+
+/* --------------------------------------------------------------------------
+ * Default Factory Data (Matches Section 3.2 of Specification)
+ * -------------------------------------------------------------------------- */
+
+static void init_defaults_in_ram(void)
+{
+    memset(&s_device_cfg, 0, sizeof(s_device_cfg));
+    s_device_cfg.version                 = CONFIG_VERSION;
+    s_device_cfg.brightness_percent      = 100;
+    s_device_cfg.failover_timeout_ms     = 1500;
+    s_device_cfg.default_fallback_scene  = 1;
+    s_device_cfg.auto_fade_on_failover   = true;
+    s_device_cfg.artnet_universe         = 1;
+    s_device_cfg.last_active_scene       = 1;
+
+    // Default 6 preset slots from spec
+    const scene_meta_t default_scenes[STORAGE_MAX_SCENES] = {
+        { .id = 1, .name = "Warmweiss Buehne", .fade_ms = 2000, .color_hex = 0xFFB300, .is_empty = false },
+        { .id = 2, .name = "Party Rot",        .fade_ms = 0,    .color_hex = 0xF43F5E, .is_empty = false },
+        { .id = 3, .name = "MH Position 1",    .fade_ms = 1500, .color_hex = 0x00E5FF, .is_empty = false },
+        { .id = 4, .name = "Band Solo",        .fade_ms = 2000, .color_hex = 0x8B5CF6, .is_empty = false },
+        { .id = 5, .name = "Pausenlicht",      .fade_ms = 2500, .color_hex = 0x10B981, .is_empty = false },
+        { .id = 6, .name = "Slot 6",           .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+    };
+    memcpy(s_scene_meta, default_scenes, sizeof(default_scenes));
+
+    // Initialize default presets (full mask 0xFF on non-empty slots with sample values)
+    for (int i = 0; i < STORAGE_MAX_SCENES; i++) {
+        memset(&s_presets[i], 0, sizeof(dmx_preset_file_t));
+        if (!s_scene_meta[i].is_empty) {
+            memset(s_presets[i].channel_mask, 0xFF, DMX_MASK_BYTES);
+            for (int ch = 0; ch < 16; ch++) {
+                s_presets[i].dmx_values[ch] = (uint8_t)((i + 1) * 40);
+            }
+        }
+    }
+
+    // Default fragmented fixture groups from spec Section 3.2
+    memset(s_groups, 0, sizeof(s_groups));
+
+    s_groups[0].id = 1;
+    snprintf(s_groups[0].name, sizeof(s_groups[0].name), "Moving Heads");
+    s_groups[0].ranges[0] = (dmx_channel_range_t){ .start = 49,  .end = 64 };
+    s_groups[0].ranges[1] = (dmx_channel_range_t){ .start = 81,  .end = 96 };
+    s_groups[0].ranges[2] = (dmx_channel_range_t){ .start = 120, .end = 135 };
+    s_groups[0].range_count = 3;
+    s_groups[0].single_channels[0] = 200;
+    s_groups[0].single_count = 1;
+
+    s_groups[1].id = 2;
+    snprintf(s_groups[1].name, sizeof(s_groups[1].name), "Front Light");
+    s_groups[1].ranges[0] = (dmx_channel_range_t){ .start = 1,  .end = 12 };
+    s_groups[1].ranges[1] = (dmx_channel_range_t){ .start = 30, .end = 34 };
+    s_groups[1].range_count = 2;
+    s_groups[1].single_count = 0;
+
+    s_groups[2].id = 3;
+    snprintf(s_groups[2].name, sizeof(s_groups[2].name), "Back / FX");
+    s_groups[2].ranges[0] = (dmx_channel_range_t){ .start = 13,  .end = 28 };
+    s_groups[2].ranges[1] = (dmx_channel_range_t){ .start = 100, .end = 115 };
+    s_groups[2].range_count = 2;
+    s_groups[2].single_channels[0] = 150;
+    s_groups[2].single_channels[1] = 151;
+    s_groups[2].single_count = 2;
+}
+
+/* --------------------------------------------------------------------------
+ * Low-Level NVS & SPIFFS Persistence Helpers
+ * -------------------------------------------------------------------------- */
+
+static esp_err_t write_device_cfg_to_nvs(const device_config_t *cfg)
+{
+    nvs_handle_t h;
+    ESP_RETURN_ON_ERROR(nvs_open(NVS_NS_CONFIG, NVS_READWRITE, &h), TAG, "nvs_open cfg failed");
+    esp_err_t err = nvs_set_blob(h, "dev_cfg", cfg, sizeof(device_config_t));
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+    return err;
+}
+
+static esp_err_t write_scene_meta_to_nvs_and_spiffs(const scene_meta_t meta[STORAGE_MAX_SCENES])
+{
+    nvs_handle_t h;
+    ESP_RETURN_ON_ERROR(nvs_open(NVS_NS_SCENES, NVS_READWRITE, &h), TAG, "nvs_open scenes failed");
+    esp_err_t err = nvs_set_blob(h, "meta_all", meta, sizeof(scene_meta_t) * STORAGE_MAX_SCENES);
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+
+    // Also export human-readable /spiffs/meta.json per Section 3.2
+    if (s_spiffs_mounted) {
+        FILE *f = fopen("/spiffs/meta.json", "w");
+        if (f) {
+            fprintf(f, "{\n  \"version\": %lu,\n  \"failover_timeout_ms\": %u,\n  \"default_fallback_scene\": %u,\n  \"scenes\": [\n",
+                    (unsigned long)s_device_cfg.version,
+                    (unsigned)s_device_cfg.failover_timeout_ms,
+                    (unsigned)s_device_cfg.default_fallback_scene);
+            for (int i = 0; i < STORAGE_MAX_SCENES; i++) {
+                fprintf(f, "    { \"id\": %u, \"name\": \"%s\", \"fade_ms\": %lu, \"color\": \"#%06lX\", \"is_empty\": %s }%s\n",
+                        (unsigned)meta[i].id,
+                        meta[i].name,
+                        (unsigned long)meta[i].fade_ms,
+                        (unsigned long)meta[i].color_hex,
+                        meta[i].is_empty ? "true" : "false",
+                        (i + 1 < STORAGE_MAX_SCENES) ? "," : "");
+            }
+            fprintf(f, "  ]\n}\n");
+            fclose(f);
+        }
+    }
+    return err;
+}
+
+static esp_err_t write_preset_blob_to_nvs_and_spiffs(uint8_t slot_index, const dmx_preset_file_t *preset)
+{
+    if (slot_index >= STORAGE_MAX_SCENES) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    char key[16];
+    snprintf(key, sizeof(key), "s_%02u", (unsigned)(slot_index + 1));
+
+    nvs_handle_t h;
+    ESP_RETURN_ON_ERROR(nvs_open(NVS_NS_SCENES, NVS_READWRITE, &h), TAG, "nvs_open scenes failed");
+    esp_err_t err = nvs_set_blob(h, key, preset, sizeof(dmx_preset_file_t));
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+
+    // Also mirror 576-byte binary file to /spiffs/s_XX.bin per Section 3.1
+    if (s_spiffs_mounted) {
+        char path[32];
+        snprintf(path, sizeof(path), "/spiffs/s_%02u.bin", (unsigned)(slot_index + 1));
+        FILE *f = fopen(path, "wb");
+        if (f) {
+            fwrite(preset, 1, sizeof(dmx_preset_file_t), f);
+            fclose(f);
+        }
+    }
+
+    ESP_LOGI(TAG, "Saved preset slot #%02u (576 B) to NVS + SPIFFS", (unsigned)(slot_index + 1));
+    return err;
+}
+
+static void load_all_from_nvs(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS_CONFIG, NVS_READONLY, &h) == ESP_OK) {
+        device_config_t loaded_cfg;
+        size_t len = sizeof(loaded_cfg);
+        if (nvs_get_blob(h, "dev_cfg", &loaded_cfg, &len) == ESP_OK &&
+            len == sizeof(loaded_cfg) &&
+            loaded_cfg.version == CONFIG_VERSION) {
+            s_device_cfg = loaded_cfg;
+            ESP_LOGI(TAG, "Loaded device config from NVS (brightness=%u%%, failover=%u ms)",
+                     (unsigned)s_device_cfg.brightness_percent,
+                     (unsigned)s_device_cfg.failover_timeout_ms);
+        } else {
+            ESP_LOGI(TAG, "No existing NVS device config found; persisting defaults");
+            write_device_cfg_to_nvs(&s_device_cfg);
+        }
+        nvs_close(h);
+    }
+
+    if (nvs_open(NVS_NS_SCENES, NVS_READONLY, &h) == ESP_OK) {
+        size_t meta_len = sizeof(s_scene_meta);
+        if (nvs_get_blob(h, "meta_all", s_scene_meta, &meta_len) == ESP_OK &&
+            meta_len == sizeof(s_scene_meta)) {
+            ESP_LOGI(TAG, "Loaded %d scene metadata entries from NVS", STORAGE_MAX_SCENES);
+        } else {
+            write_scene_meta_to_nvs_and_spiffs(s_scene_meta);
+        }
+
+        for (uint8_t i = 0; i < STORAGE_MAX_SCENES; i++) {
+            char key[16];
+            snprintf(key, sizeof(key), "s_%02u", (unsigned)(i + 1));
+            size_t blob_len = sizeof(dmx_preset_file_t);
+            if (nvs_get_blob(h, key, &s_presets[i], &blob_len) != ESP_OK ||
+                blob_len != sizeof(dmx_preset_file_t)) {
+                write_preset_blob_to_nvs_and_spiffs(i, &s_presets[i]);
+            }
+        }
+        nvs_close(h);
+    } else {
+        // First boot: initialize scene namespace
+        write_scene_meta_to_nvs_and_spiffs(s_scene_meta);
+        for (uint8_t i = 0; i < STORAGE_MAX_SCENES; i++) {
+            write_preset_blob_to_nvs_and_spiffs(i, &s_presets[i]);
+        }
+    }
+}
+
+/* --------------------------------------------------------------------------
+ * TaskStorage Worker on Core 1 (Priority 1 - Spec Section 5)
+ * -------------------------------------------------------------------------- */
+
+static void storage_worker_task(void *arg)
+{
+    (void)arg;
+    ESP_LOGI(TAG, "TaskStorage started on Core %d", xPortGetCoreID());
+
+    storage_job_t job;
+    while (1) {
+        if (xQueueReceive(s_storage_queue, &job, portMAX_DELAY) == pdTRUE) {
+            if (job.type == STORAGE_JOB_SAVE_DEVICE_CFG) {
+                device_config_t cfg_copy;
+                xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+                cfg_copy = s_device_cfg;
+                xSemaphoreGive(s_cache_mutex);
+                write_device_cfg_to_nvs(&cfg_copy);
+            } else if (job.type == STORAGE_JOB_SAVE_SCENE_META) {
+                scene_meta_t meta_copy[STORAGE_MAX_SCENES];
+                xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+                memcpy(meta_copy, s_scene_meta, sizeof(meta_copy));
+                xSemaphoreGive(s_cache_mutex);
+                write_scene_meta_to_nvs_and_spiffs(meta_copy);
+            } else if (job.type == STORAGE_JOB_SAVE_PRESET_BLOB && job.slot_index < STORAGE_MAX_SCENES) {
+                dmx_preset_file_t preset_copy;
+                scene_meta_t meta_copy[STORAGE_MAX_SCENES];
+                xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+                preset_copy = s_presets[job.slot_index];
+                memcpy(meta_copy, s_scene_meta, sizeof(meta_copy));
+                xSemaphoreGive(s_cache_mutex);
+                write_preset_blob_to_nvs_and_spiffs(job.slot_index, &preset_copy);
+                write_scene_meta_to_nvs_and_spiffs(meta_copy);
+            }
+        }
+    }
+}
+
+/* --------------------------------------------------------------------------
+ * Public API
+ * -------------------------------------------------------------------------- */
+
+esp_err_t storage_service_init(void)
+{
+    s_cache_mutex = xSemaphoreCreateMutex();
+    ESP_RETURN_ON_FALSE(s_cache_mutex != NULL, ESP_ERR_NO_MEM, TAG, "Failed to create storage mutex");
+
+    s_storage_queue = xQueueCreate(16, sizeof(storage_job_t));
+    ESP_RETURN_ON_FALSE(s_storage_queue != NULL, ESP_ERR_NO_MEM, TAG, "Failed to create storage queue");
+
+    // 1. Initialize NVS Flash
+    esp_err_t ret = nvs_flash_init();
+    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_LOGW(TAG, "Erasing and re-initializing NVS partition...");
+        ESP_RETURN_ON_ERROR(nvs_flash_erase(), TAG, "nvs_flash_erase failed");
+        ret = nvs_flash_init();
+    }
+    ESP_RETURN_ON_ERROR(ret, TAG, "nvs_flash_init failed");
+
+    // 2. Mount SPIFFS (/spiffs) partition ("storage")
+    esp_vfs_spiffs_conf_t spiffs_conf = {
+        .base_path = "/spiffs",
+        .partition_label = "storage",
+        .max_files = 8,
+        .format_if_mount_failed = true,
+    };
+    esp_err_t spiffs_err = esp_vfs_spiffs_register(&spiffs_conf);
+    if (spiffs_err == ESP_OK) {
+        s_spiffs_mounted = true;
+        size_t total = 0, used = 0;
+        esp_spiffs_info("storage", &total, &used);
+        ESP_LOGI(TAG, "SPIFFS mounted at /spiffs (total=%u KB, used=%u KB)",
+                 (unsigned)(total / 1024), (unsigned)(used / 1024));
+    } else {
+        ESP_LOGW(TAG, "SPIFFS mount skipped (%s); running on NVS persistence", esp_err_to_name(spiffs_err));
+    }
+
+    // 3. Populate defaults then overlay saved NVS data
+    init_defaults_in_ram();
+    load_all_from_nvs();
+
+    // 4. Spawn TaskStorage on Core 1, Priority 1 (per Specification Section 5)
+    BaseType_t ok = xTaskCreatePinnedToCore(storage_worker_task, "TaskStorage", 4096, NULL, 1, NULL, 1);
+    ESP_RETURN_ON_FALSE(ok == pdPASS, ESP_ERR_NO_MEM, TAG, "Failed to spawn TaskStorage");
+
+    return ESP_OK;
+}
+
+void storage_get_device_config(device_config_t *out_cfg)
+{
+    if (!out_cfg) {
+        return;
+    }
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    *out_cfg = s_device_cfg;
+    xSemaphoreGive(s_cache_mutex);
+}
+
+esp_err_t storage_save_device_config_async(const device_config_t *cfg)
+{
+    if (!cfg) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    s_device_cfg = *cfg;
+    xSemaphoreGive(s_cache_mutex);
+
+    storage_job_t job = {
+        .type = STORAGE_JOB_SAVE_DEVICE_CFG,
+        .slot_index = 0,
+    };
+    return (xQueueSend(s_storage_queue, &job, 0) == pdTRUE) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+esp_err_t storage_set_brightness_async(uint8_t brightness_percent)
+{
+    if (brightness_percent < 5) {
+        brightness_percent = 5;
+    } else if (brightness_percent > 100) {
+        brightness_percent = 100;
+    }
+
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    if (s_device_cfg.brightness_percent == brightness_percent) {
+        xSemaphoreGive(s_cache_mutex);
+        return ESP_OK;
+    }
+    s_device_cfg.brightness_percent = brightness_percent;
+    xSemaphoreGive(s_cache_mutex);
+
+    storage_job_t job = {
+        .type = STORAGE_JOB_SAVE_DEVICE_CFG,
+        .slot_index = 0,
+    };
+    return (xQueueSend(s_storage_queue, &job, 0) == pdTRUE) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+esp_err_t storage_get_scene_meta(uint8_t slot_index, scene_meta_t *out_meta)
+{
+    if (slot_index >= STORAGE_MAX_SCENES || !out_meta) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    *out_meta = s_scene_meta[slot_index];
+    xSemaphoreGive(s_cache_mutex);
+    return ESP_OK;
+}
+
+esp_err_t storage_load_preset(uint8_t slot_index, dmx_preset_file_t *out_preset)
+{
+    if (slot_index >= STORAGE_MAX_SCENES || !out_preset) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    *out_preset = s_presets[slot_index];
+    xSemaphoreGive(s_cache_mutex);
+    return ESP_OK;
+}
+
+esp_err_t storage_save_preset_async(uint8_t slot_index,
+                                    const dmx_preset_file_t *preset,
+                                    const scene_meta_t *meta)
+{
+    if (slot_index >= STORAGE_MAX_SCENES || !preset) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    s_presets[slot_index] = *preset;
+    if (meta) {
+        s_scene_meta[slot_index] = *meta;
+    }
+    s_scene_meta[slot_index].is_empty = false;
+    xSemaphoreGive(s_cache_mutex);
+
+    storage_job_t job = {
+        .type = STORAGE_JOB_SAVE_PRESET_BLOB,
+        .slot_index = slot_index,
+    };
+    return (xQueueSend(s_storage_queue, &job, 0) == pdTRUE) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+esp_err_t storage_rename_scene_async(uint8_t slot_index, const char *new_name)
+{
+    if (slot_index >= STORAGE_MAX_SCENES || !new_name) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    snprintf(s_scene_meta[slot_index].name, sizeof(s_scene_meta[slot_index].name), "%s", new_name);
+    xSemaphoreGive(s_cache_mutex);
+
+    storage_job_t job = {
+        .type = STORAGE_JOB_SAVE_SCENE_META,
+        .slot_index = slot_index,
+    };
+    return (xQueueSend(s_storage_queue, &job, 0) == pdTRUE) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+esp_err_t storage_get_fixture_group(uint8_t group_index, fixture_group_t *out_group)
+{
+    if (group_index >= STORAGE_MAX_GROUPS || !out_group) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    *out_group = s_groups[group_index];
+    xSemaphoreGive(s_cache_mutex);
+    return ESP_OK;
+}
+
+static void set_channel_bit(uint8_t mask[DMX_MASK_BYTES], uint16_t dmx_ch_1based)
+{
+    if (dmx_ch_1based >= 1 && dmx_ch_1based <= DMX_UNIVERSE_SIZE) {
+        uint16_t ch0 = dmx_ch_1based - 1;
+        mask[ch0 / 8] |= (uint8_t)(1U << (ch0 % 8));
+    }
+}
+
+void storage_build_channel_mask(uint8_t group_selection_bits, uint8_t out_mask_64[DMX_MASK_BYTES])
+{
+    if (group_selection_bits == 0xFF) {
+        memset(out_mask_64, 0xFF, DMX_MASK_BYTES);
+        return;
+    }
+
+    memset(out_mask_64, 0x00, DMX_MASK_BYTES);
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    for (uint8_t g = 0; g < STORAGE_MAX_GROUPS; g++) {
+        if ((group_selection_bits & (1U << g)) == 0 || s_groups[g].id == 0) {
+            continue;
+        }
+        for (uint8_t r = 0; r < s_groups[g].range_count; r++) {
+            uint16_t start = s_groups[g].ranges[r].start;
+            uint16_t end   = s_groups[g].ranges[r].end;
+            if (start >= 1 && end >= start && end <= DMX_UNIVERSE_SIZE) {
+                for (uint16_t ch = start; ch <= end; ch++) {
+                    set_channel_bit(out_mask_64, ch);
+                }
+            }
+        }
+        for (uint8_t s = 0; s < s_groups[g].single_count; s++) {
+            set_channel_bit(out_mask_64, s_groups[g].single_channels[s]);
+        }
+    }
+    xSemaphoreGive(s_cache_mutex);
+}
