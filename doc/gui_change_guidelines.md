@@ -2,6 +2,7 @@
 
 ## 1. Prefer EEZ Studio & Ask First
 - **Single Source of Truth:** Whenever a GUI change (new UI triggers/events, styles, layout, or widget properties) **can** be done in EEZ Studio, **ask the user first** before implementing it in C so they can decide whether to model it in EEZ Studio or handle it in C.
+- **Unnamed Widgets:** If a widget, tab, or container needs to be referenced from C and does not have a named field in `objects_t` (`main/ui/screens.h`), **inform/ask the user first** so they can assign a name in EEZ Studio rather than silently adding child-index or type-search workarounds in C.
 - **Trigger / Action Workflow:**
   1. Tell the user which **Action** name, **Widget**, and **Event** to add in EEZ Studio (and wait for them to click **Build (F7)**).
   2. Implement the generated `action_<name>(lv_event_t *e)` declaration from `main/ui/actions.h` inside [`main/ui_actions.c`](file:///workspaces/art2dmx/main/ui_actions.c).

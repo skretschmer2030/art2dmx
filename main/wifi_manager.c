@@ -76,6 +76,7 @@ static uint8_t            s_backoff_idx   = 0;
 static char               s_target_ssid[33];
 static char               s_target_pass[65];
 static char               s_connected_ssid[33];
+static wifi_mgr_ip_info_t s_ip_info;
 
 static wifi_mgr_ap_info_t s_ap_list[WIFI_MGR_MAX_SCAN_APS];
 static uint16_t           s_ap_count = 0;
@@ -348,6 +349,7 @@ static void task_wifi_manager(void *arg)
 
                 xSemaphoreTake(s_state_mutex, portMAX_DELAY);
                 s_connected_ssid[0] = '\0';
+                memset(&s_ip_info, 0, sizeof(s_ip_info));
                 xSemaphoreGive(s_state_mutex);
 
                 device_config_t cfg;
@@ -468,15 +470,17 @@ static void task_wifi_manager(void *arg)
                 wifi_ap_record_t ap_info = { 0 };
                 esp_wifi_sta_get_ap_info(&ap_info);
 
+                strlcpy(msg.data.ip_info.ssid, s_target_ssid, sizeof(msg.data.ip_info.ssid));
+                msg.data.ip_info.rssi = ap_info.rssi;
+
                 xSemaphoreTake(s_state_mutex, portMAX_DELAY);
                 strlcpy(s_connected_ssid, s_target_ssid, sizeof(s_connected_ssid));
+                s_ip_info = msg.data.ip_info;
                 for (uint16_t i = 0; i < s_ap_count; i++) {
                     s_ap_list[i].is_connected = (strcmp(s_ap_list[i].ssid, s_connected_ssid) == 0);
                 }
                 xSemaphoreGive(s_state_mutex);
 
-                strlcpy(msg.data.ip_info.ssid, s_target_ssid, sizeof(msg.data.ip_info.ssid));
-                msg.data.ip_info.rssi = ap_info.rssi;
                 set_state(WIFI_MGR_STATE_CONNECTED);
 
                 ESP_LOGI(TAG, "Connected to '%s' (IP: " IPSTR ")", s_target_ssid, IP2STR(&msg.data.ip_info.ip));
@@ -491,6 +495,7 @@ static void task_wifi_manager(void *arg)
 
                 xSemaphoreTake(s_state_mutex, portMAX_DELAY);
                 s_connected_ssid[0] = '\0';
+                memset(&s_ip_info, 0, sizeof(s_ip_info));
                 for (uint16_t i = 0; i < s_ap_count; i++) {
                     s_ap_list[i].is_connected = false;
                 }
@@ -682,6 +687,22 @@ esp_err_t wifi_manager_get_connected_ssid(char *out_ssid, size_t max_len)
     strlcpy(out_ssid, s_connected_ssid, max_len);
     xSemaphoreGive(s_state_mutex);
     return (out_ssid[0] != '\0') ? ESP_OK : ESP_ERR_NOT_FOUND;
+}
+
+esp_err_t wifi_manager_get_ip_info(wifi_mgr_ip_info_t *out_info)
+{
+    if (!out_info) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    xSemaphoreTake(s_state_mutex, portMAX_DELAY);
+    bool connected = (s_state == WIFI_MGR_STATE_CONNECTED);
+    if (connected) {
+        *out_info = s_ip_info;
+    } else {
+        memset(out_info, 0, sizeof(*out_info));
+    }
+    xSemaphoreGive(s_state_mutex);
+    return connected ? ESP_OK : ESP_ERR_INVALID_STATE;
 }
 
 esp_err_t wifi_manager_get_scan_results(wifi_mgr_ap_info_t *out_aps,

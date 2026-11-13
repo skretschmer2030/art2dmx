@@ -33,41 +33,61 @@ void action_show_setup(lv_event_t *e) {
     loadScreen(SCREEN_ID_SETTINGS);
 }
 
-void action_setup_wifi_password_text_keyboard_show(lv_event_t *e) {
-    (void)e;
+static void show_keyboard_for(lv_obj_t *ta, lv_keyboard_mode_t mode, lv_obj_t *tab_page)
+{
     lv_obj_t *kb = find_settings_keyboard();
-    if (!kb || !objects.setup_wifi_passwd_text) {
+    if (!kb || !ta) {
         return;
     }
 
-    lv_keyboard_set_textarea(kb, objects.setup_wifi_passwd_text);
+    lv_keyboard_set_mode(kb, mode);
+    lv_keyboard_set_textarea(kb, ta);
     lv_obj_remove_flag(kb, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(kb);
 
-    if (objects.wifi) {
-        // Add bottom padding so the Wifi tab can scroll the password field above the keyboard
-        lv_obj_set_style_pad_bottom(objects.wifi, 210, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_scroll_to_view_recursive(objects.setup_wifi_passwd_text, LV_ANIM_ON);
+    if (tab_page) {
+        lv_obj_set_style_pad_bottom(tab_page, 210, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_scroll_to_view_recursive(ta, LV_ANIM_ON);
     }
 }
 
-void action_setup_wifi_password_text_keyboard_hide(lv_event_t *e) {
-    (void)e;
+static void hide_keyboard_for(lv_obj_t *ta, lv_obj_t *tab_page)
+{
     lv_obj_t *kb = find_settings_keyboard();
     if (kb) {
         lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
         lv_keyboard_set_textarea(kb, NULL);
     }
 
-    if (objects.setup_wifi_passwd_text) {
-        // Clear focus so tapping the password field again re-triggers LV_EVENT_FOCUSED
-        lv_obj_remove_state(objects.setup_wifi_passwd_text, LV_STATE_FOCUSED);
+    if (ta) {
+        // Clear focus so tapping the field again re-triggers LV_EVENT_FOCUSED
+        lv_obj_remove_state(ta, LV_STATE_FOCUSED);
     }
 
-    if (objects.wifi) {
-        lv_obj_set_style_pad_bottom(objects.wifi, 16, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_scroll_to_y(objects.wifi, 0, LV_ANIM_ON);
+    if (tab_page) {
+        lv_obj_set_style_pad_bottom(tab_page, 16, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_scroll_to_y(tab_page, 0, LV_ANIM_ON);
     }
+}
+
+void action_setup_wifi_password_text_keyboard_show(lv_event_t *e) {
+    (void)e;
+    show_keyboard_for(objects.setup_wifi_passwd_text, LV_KEYBOARD_MODE_TEXT_LOWER, objects.wifi_tab);
+}
+
+void action_setup_wifi_password_text_keyboard_hide(lv_event_t *e) {
+    (void)e;
+    hide_keyboard_for(objects.setup_wifi_passwd_text, objects.wifi_tab);
+}
+
+void action_setup_general_dot2_ip_text_keyboard_show(lv_event_t *e) {
+    (void)e;
+    show_keyboard_for(objects.setup_general_dot2_ip, LV_KEYBOARD_MODE_NUMBER, objects.general_tab);
+}
+
+void action_setup_general_dot2_ip_text_keyboard_hide(lv_event_t *e) {
+    (void)e;
+    hide_keyboard_for(objects.setup_general_dot2_ip, objects.general_tab);
 }
 
 void action_setup_wifi_trigger_scan(lv_event_t *e) {

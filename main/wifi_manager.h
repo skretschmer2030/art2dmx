@@ -76,6 +76,7 @@ esp_err_t wifi_manager_set_mode(wifi_mgr_mode_t mode);
 
 wifi_mgr_state_t wifi_manager_get_state(void);
 esp_err_t wifi_manager_get_connected_ssid(char *out_ssid, size_t max_len);
+esp_err_t wifi_manager_get_ip_info(wifi_mgr_ip_info_t *out_info);
 esp_err_t wifi_manager_get_scan_results(wifi_mgr_ap_info_t *out_aps,
                                         uint16_t max_aps,
                                         uint16_t *out_count);

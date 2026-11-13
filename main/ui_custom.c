@@ -206,12 +206,12 @@ static lv_obj_t *s_wifi_enable_switch = NULL;
 
 static lv_obj_t *find_wifi_enable_switch(void)
 {
-    if (!objects.wifi) {
+    if (!objects.wifi_tab) {
         return NULL;
     }
-    uint32_t row_count = lv_obj_get_child_count(objects.wifi);
+    uint32_t row_count = lv_obj_get_child_count(objects.wifi_tab);
     for (uint32_t r = 0; r < row_count; r++) {
-        lv_obj_t *row = lv_obj_get_child(objects.wifi, (int32_t)r);
+        lv_obj_t *row = lv_obj_get_child(objects.wifi_tab, (int32_t)r);
         if (!row) {
             continue;
         }
@@ -252,6 +252,28 @@ static void set_wifi_rows_visible(bool visible)
     }
 }
 
+static void update_diag_ip_labels(void)
+{
+    wifi_mgr_ip_info_t info;
+    bool connected = (wifi_manager_get_ip_info(&info) == ESP_OK);
+
+    if (objects.setup_diag_own_ip) {
+        if (connected) {
+            lv_label_set_text_fmt(objects.setup_diag_own_ip, IPSTR, IP2STR(&info.ip));
+        } else {
+            lv_label_set_text(objects.setup_diag_own_ip, "-");
+        }
+    }
+
+    if (objects.setup_diag_gateway_ip) {
+        if (connected) {
+            lv_label_set_text_fmt(objects.setup_diag_gateway_ip, IPSTR, IP2STR(&info.gw));
+        } else {
+            lv_label_set_text(objects.setup_diag_gateway_ip, "-");
+        }
+    }
+}
+
 static void wifi_enable_switch_cb(lv_event_t *e)
 {
     lv_obj_t *sw = lv_event_get_target_obj(e);
@@ -276,7 +298,7 @@ static void wifi_mgr_ui_event_handler(void *arg, esp_event_base_t base, int32_t 
     (void)base;
     (void)data;
 
-    if (!display_lvgl_lock(pdMS_TO_TICKS(200))) {
+    if (!display_lvgl_lock(UINT32_MAX)) {
         return;
     }
 
@@ -293,6 +315,7 @@ static void wifi_mgr_ui_event_handler(void *arg, esp_event_base_t base, int32_t 
                 lv_obj_remove_state(s_wifi_enable_switch, LV_STATE_CHECKED);
             }
             set_wifi_rows_visible(false);
+            update_diag_ip_labels();
             break;
 
         case WIFI_MGR_EVENT_SCAN_STARTED:
@@ -310,6 +333,7 @@ static void wifi_mgr_ui_event_handler(void *arg, esp_event_base_t base, int32_t 
             break;
 
         case WIFI_MGR_EVENT_CONNECTED:
+            update_diag_ip_labels();
             if (objects.setup_wifi_passwd_text &&
                 lv_obj_has_state(objects.setup_wifi_passwd_text, LV_STATE_FOCUSED)) {
                 break;
@@ -326,6 +350,7 @@ static void wifi_mgr_ui_event_handler(void *arg, esp_event_base_t base, int32_t 
             break;
 
         case WIFI_MGR_EVENT_DISCONNECTED:
+            update_diag_ip_labels();
             if (objects.setup_wifi_passwd_text &&
                 lv_obj_has_state(objects.setup_wifi_passwd_text, LV_STATE_FOCUSED)) {
                 break;
@@ -376,6 +401,7 @@ void ui_custom_init(void)
     device_config_t cfg;
     storage_get_device_config(&cfg);
     init_ssid_dropdown_placeholder(&cfg);
+    update_diag_ip_labels();
 
     s_wifi_enable_switch = find_wifi_enable_switch();
     if (s_wifi_enable_switch) {

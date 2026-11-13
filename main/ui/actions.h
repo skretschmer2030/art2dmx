@@ -14,6 +14,8 @@ extern void action_setup_wifi_password_text_keyboard_hide(lv_event_t * e);
 extern void action_setup_wifi_trigger_scan(lv_event_t * e);
 extern void action_setup_wifi_password_hide_check_changed(lv_event_t * e);
 extern void action_setup_wifi_password_changed(lv_event_t * e);
+extern void action_setup_general_dot2_ip_text_keyboard_show(lv_event_t * e);
+extern void action_setup_general_dot2_ip_text_keyboard_hide(lv_event_t * e);
 
 #ifdef __cplusplus
 }
