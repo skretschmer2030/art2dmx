@@ -5,6 +5,7 @@
 #include "ui/actions.h"
 #include "ui/ui.h"
 #include "ui/screens.h"
+#include "wifi_manager.h"
 
 static lv_obj_t *find_settings_keyboard(void)
 {
@@ -69,21 +70,7 @@ void action_setup_wifi_password_text_keyboard_hide(lv_event_t *e) {
     }
 }
 
-static lv_timer_t *s_wifi_scan_timer = NULL;
-
-static void wifi_scan_timer_cb(lv_timer_t *timer) {
-    (void)timer;
-    s_wifi_scan_timer = NULL;
-    if (objects.setup_wifi_scanning_spinner_container) {
-        lv_obj_add_flag(objects.setup_wifi_scanning_spinner_container, LV_OBJ_FLAG_HIDDEN);
-    }
-}
-
 void action_setup_wifi_trigger_scan(lv_event_t *e) {
-    if (!objects.setup_wifi_scanning_spinner_container) {
-        return;
-    }
-
     // If triggered by SetupTabView VALUE_CHANGED, only scan when the Wifi tab (index 1) is active
     if (e && lv_event_get_target_obj(e) == objects.setup_tab_view) {
         if (lv_tabview_get_tab_active(objects.setup_tab_view) != 1) {
@@ -91,13 +78,35 @@ void action_setup_wifi_trigger_scan(lv_event_t *e) {
         }
     }
 
-    lv_obj_remove_flag(objects.setup_wifi_scanning_spinner_container, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_move_foreground(objects.setup_wifi_scanning_spinner_container);
+    wifi_manager_trigger_scan();
+}
 
-    if (s_wifi_scan_timer) {
-        lv_timer_reset(s_wifi_scan_timer);
+void action_setup_wifi_password_hide_check_changed(lv_event_t *e) {
+    if (!e || !objects.setup_wifi_passwd_text) {
+        return;
+    }
+
+    lv_obj_t *cb = lv_event_get_target_obj(e);
+    if (!cb) {
+        return;
+    }
+
+    bool hide_password = lv_obj_has_state(cb, LV_STATE_CHECKED);
+    lv_textarea_set_password_mode(objects.setup_wifi_passwd_text, hide_password);
+}
+
+void action_setup_wifi_password_changed(lv_event_t *e) {
+    (void)e;
+    if (!objects.setup_wifi_connect_btn || !objects.setup_wifi_passwd_text) {
+        return;
+    }
+
+    const char *pwd = lv_textarea_get_text(objects.setup_wifi_passwd_text);
+    bool has_text = (pwd && pwd[0] != '\0');
+
+    if (has_text) {
+        lv_obj_remove_state(objects.setup_wifi_connect_btn, LV_STATE_DISABLED);
     } else {
-        s_wifi_scan_timer = lv_timer_create(wifi_scan_timer_cb, 5000, NULL);
-        lv_timer_set_repeat_count(s_wifi_scan_timer, 1);
+        lv_obj_add_state(objects.setup_wifi_connect_btn, LV_STATE_DISABLED);
     }
 }

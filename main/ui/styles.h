@@ -67,6 +67,13 @@ lv_style_t *get_style_spinner_dark_INDICATOR_DEFAULT();
 void add_style_spinner_dark(lv_obj_t *obj);
 void remove_style_spinner_dark(lv_obj_t *obj);
 
+// Style: checkbox_dark
+lv_style_t *get_style_checkbox_dark_MAIN_DEFAULT();
+lv_style_t *get_style_checkbox_dark_INDICATOR_DEFAULT();
+lv_style_t *get_style_checkbox_dark_INDICATOR_CHECKED();
+void add_style_checkbox_dark(lv_obj_t *obj);
+void remove_style_checkbox_dark(lv_obj_t *obj);
+
 #ifdef __cplusplus
 }
 #endif

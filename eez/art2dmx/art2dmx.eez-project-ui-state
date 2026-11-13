@@ -1126,12 +1126,14 @@
                 "2": {}
               },
               "2": {
-                "1": {}
+                "1": {},
+                "2": {
+                  "$selected": true
+                }
               },
               "3": {
                 "0": {}
-              },
-              "$selected": true
+              }
             }
           },
           "3": {
@@ -1216,7 +1218,6 @@
     "LAYOUT",
     "BACKGROUND",
     "BORDER",
-    "SHADOW",
     "ARC",
     "TEXT",
     "MISCELLANEOUS",

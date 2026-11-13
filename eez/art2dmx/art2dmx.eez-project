@@ -159,6 +159,24 @@
       "componentGroups": [],
       "userProperties": [],
       "name": "setupWifiTriggerScan"
+    },
+    {
+      "objID": "78dc4d96-9482-45f9-8d5f-0919197692a5",
+      "components": [],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "setupWifiPasswordHideCheckChanged"
+    },
+    {
+      "objID": "4d182b4b-7313-40c9-bc58-e8574ac2b0aa",
+      "components": [],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "setupWifiPasswordChanged"
     }
   ],
   "userPages": [
@@ -1146,6 +1164,7 @@
                       },
                       "timeline": [],
                       "eventHandlers": [],
+                      "identifier": "SetupWifiSSIDContainer",
                       "leftUnit": "px",
                       "topUnit": "px",
                       "widthUnit": "%",
@@ -1388,6 +1407,7 @@
                       },
                       "timeline": [],
                       "eventHandlers": [],
+                      "identifier": "SetupWifiPasswordContainer",
                       "leftUnit": "px",
                       "topUnit": "px",
                       "widthUnit": "%",
@@ -1461,6 +1481,13 @@
                               "userData": 0
                             },
                             {
+                              "objID": "fea759e2-e9ec-4964-a8b9-99014232c7f7",
+                              "eventName": "VALUE_CHANGED",
+                              "handlerType": "action",
+                              "action": "setupWifiPasswordChanged",
+                              "userData": 0
+                            },
+                            {
                               "objID": "c960e49f-4503-430b-db04-99f9491cefbd",
                               "eventName": "CANCEL",
                               "handlerType": "action",
@@ -1511,6 +1538,58 @@
                           "passwordMode": true,
                           "acceptedCharacters": "",
                           "maxTextLength": 128
+                        },
+                        {
+                          "objID": "ca22a71e-6e92-488f-fa60-5c845928fb6c",
+                          "type": "LVGLCheckboxWidget",
+                          "left": 0,
+                          "top": 0,
+                          "width": 61,
+                          "height": 20,
+                          "customInputs": [],
+                          "customOutputs": [],
+                          "style": {
+                            "objID": "f4c6fa10-b9bb-4e99-8c1e-2a1565dae76f",
+                            "useStyle": "default",
+                            "conditionalStyles": [],
+                            "childStyles": []
+                          },
+                          "timeline": [],
+                          "eventHandlers": [
+                            {
+                              "objID": "22492dc2-a835-4fd6-d714-665632dbc3e2",
+                              "eventName": "VALUE_CHANGED",
+                              "handlerType": "action",
+                              "action": "setupWifiPasswordHideCheckChanged",
+                              "userData": 0
+                            }
+                          ],
+                          "leftUnit": "px",
+                          "topUnit": "px",
+                          "widthUnit": "content",
+                          "heightUnit": "content",
+                          "children": [],
+                          "widgetFlags": "CHECKABLE|CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_ON_FOCUS|SCROLL_WITH_ARROW|SNAPPABLE",
+                          "hiddenFlagType": "literal",
+                          "clickableFlag": true,
+                          "clickableFlagType": "literal",
+                          "flagScrollbarMode": "",
+                          "flagScrollDirection": "",
+                          "scrollSnapX": "",
+                          "scrollSnapY": "",
+                          "checkedState": true,
+                          "checkedStateType": "literal",
+                          "disabledStateType": "literal",
+                          "states": "",
+                          "useStyle": "checkbox_dark",
+                          "localStyles": {
+                            "objID": "55c61f6f-0c0d-40da-c090-4329ffe6ad25"
+                          },
+                          "group": "",
+                          "groupIndex": 0,
+                          "text": "hide",
+                          "textType": "literal",
+                          "useStaticText": true
                         }
                       ],
                       "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
@@ -1559,6 +1638,7 @@
                       },
                       "timeline": [],
                       "eventHandlers": [],
+                      "identifier": "SetupWifiConnectContainer",
                       "leftUnit": "px",
                       "topUnit": "px",
                       "widthUnit": "%",
@@ -2769,6 +2849,39 @@
                 "arc_width": 8,
                 "arc_opa": 255,
                 "arc_rounded": true
+              }
+            }
+          }
+        }
+      },
+      {
+        "objID": "52a1b2c3-d4e5-4f6a-8b9c-0d1e2f3a4b5c",
+        "name": "checkbox_dark",
+        "forWidgetType": "LVGLCheckboxWidget",
+        "childStyles": [],
+        "definition": {
+          "objID": "62a1b2c3-d4e5-4f6a-8b9c-0d1e2f3a4b5c",
+          "definition": {
+            "MAIN": {
+              "DEFAULT": {
+                "text_color": "#ffffff"
+              }
+            },
+            "INDICATOR": {
+              "DEFAULT": {
+                "bg_color": "#33374d",
+                "bg_opa": 255,
+                "border_color": "#454a66",
+                "border_width": 2,
+                "radius": 5
+              },
+              "CHECKED": {
+                "bg_color": "#8b63da",
+                "bg_grad_color": "#ec4887",
+                "bg_grad_dir": "VER",
+                "bg_opa": 255,
+                "border_color": "#f48fb1",
+                "border_width": 1
               }
             }
           }

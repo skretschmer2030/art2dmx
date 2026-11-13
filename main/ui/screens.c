@@ -319,7 +319,9 @@ void create_screen_settings() {
                             }
                         }
                         {
+                            // SetupWifiSSIDContainer
                             lv_obj_t *obj = lv_obj_create(parent_obj);
+                            objects.setup_wifi_ssid_container = obj;
                             lv_obj_set_pos(obj, 0, 0);
                             lv_obj_set_size(obj, LV_PCT(100), LV_SIZE_CONTENT);
                             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -372,7 +374,9 @@ void create_screen_settings() {
                             }
                         }
                         {
+                            // SetupWifiPasswordContainer
                             lv_obj_t *obj = lv_obj_create(parent_obj);
+                            objects.setup_wifi_password_container = obj;
                             lv_obj_set_pos(obj, 0, 0);
                             lv_obj_set_size(obj, LV_PCT(100), LV_SIZE_CONTENT);
                             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -404,14 +408,26 @@ void create_screen_settings() {
                                     lv_textarea_set_one_line(obj, true);
                                     lv_textarea_set_password_mode(obj, true);
                                     lv_obj_add_event_cb(obj, action_setup_wifi_password_text_keyboard_show, LV_EVENT_FOCUSED, (void *)0);
+                                    lv_obj_add_event_cb(obj, action_setup_wifi_password_changed, LV_EVENT_VALUE_CHANGED, (void *)0);
                                     lv_obj_add_event_cb(obj, action_setup_wifi_password_text_keyboard_hide, LV_EVENT_CANCEL, (void *)0);
                                     lv_obj_add_event_cb(obj, action_setup_wifi_password_text_keyboard_hide, LV_EVENT_READY, (void *)0);
                                     lv_obj_add_event_cb(obj, action_setup_wifi_password_text_keyboard_hide, LV_EVENT_DEFOCUSED, (void *)0);
                                 }
+                                {
+                                    lv_obj_t *obj = lv_checkbox_create(parent_obj);
+                                    lv_obj_set_pos(obj, 0, 0);
+                                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                                    lv_checkbox_set_text_static(obj, "hide");
+                                    lv_obj_add_event_cb(obj, action_setup_wifi_password_hide_check_changed, LV_EVENT_VALUE_CHANGED, (void *)0);
+                                    lv_obj_add_state(obj, LV_STATE_CHECKED);
+                                    add_style_checkbox_dark(obj);
+                                }
                             }
                         }
                         {
+                            // SetupWifiConnectContainer
                             lv_obj_t *obj = lv_obj_create(parent_obj);
+                            objects.setup_wifi_connect_container = obj;
                             lv_obj_set_pos(obj, 0, 0);
                             lv_obj_set_size(obj, LV_PCT(100), LV_SIZE_CONTENT);
                             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);

@@ -38,6 +38,8 @@ typedef struct {
     bool     auto_fade_on_failover;   // Crossfade when transitioning to fallback scene
     uint16_t artnet_universe;         // Art-Net Port-Address / Universe (default 1)
     uint8_t  last_active_scene;       // Last active standalone preset (1..6)
+    bool     wifi_enabled;            // Wi-Fi radio enabled on boot
+    uint8_t  wifi_mode;               // 0=STA, 1=AP, 2=APSTA
     char     wifi_ssid[33];
     char     wifi_password[65];
 } device_config_t;

@@ -16,7 +16,7 @@ static const char *TAG = "storage";
 
 #define NVS_NS_CONFIG       "art2dmx_cfg"
 #define NVS_NS_SCENES       "art2dmx_scn"
-#define CONFIG_VERSION      2
+#define CONFIG_VERSION      3
 
 typedef enum {
     STORAGE_JOB_SAVE_DEVICE_CFG = 1,
@@ -53,6 +53,8 @@ static void init_defaults_in_ram(void)
     s_device_cfg.auto_fade_on_failover   = true;
     s_device_cfg.artnet_universe         = 1;
     s_device_cfg.last_active_scene       = 1;
+    s_device_cfg.wifi_enabled            = true;
+    s_device_cfg.wifi_mode               = 0;
 
     // Default 6 preset slots from spec
     const scene_meta_t default_scenes[STORAGE_MAX_SCENES] = {

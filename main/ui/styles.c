@@ -518,6 +518,75 @@ void remove_style_spinner_dark(lv_obj_t *obj) {
 };
 
 //
+// Style: checkbox_dark
+//
+
+void init_style_checkbox_dark_MAIN_DEFAULT(lv_style_t *style) {
+    lv_style_set_text_color(style, lv_color_hex(0xffffff));
+};
+
+lv_style_t *get_style_checkbox_dark_MAIN_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_checkbox_dark_MAIN_DEFAULT(style);
+    }
+    return style;
+};
+
+void init_style_checkbox_dark_INDICATOR_DEFAULT(lv_style_t *style) {
+    lv_style_set_bg_color(style, lv_color_hex(0x33374d));
+    lv_style_set_bg_opa(style, 255);
+    lv_style_set_border_color(style, lv_color_hex(0x454a66));
+    lv_style_set_border_width(style, 2);
+    lv_style_set_radius(style, 5);
+};
+
+lv_style_t *get_style_checkbox_dark_INDICATOR_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_checkbox_dark_INDICATOR_DEFAULT(style);
+    }
+    return style;
+};
+
+void init_style_checkbox_dark_INDICATOR_CHECKED(lv_style_t *style) {
+    lv_style_set_bg_color(style, lv_color_hex(0x8b63da));
+    lv_style_set_bg_grad_color(style, lv_color_hex(0xec4887));
+    lv_style_set_bg_grad_dir(style, LV_GRAD_DIR_VER);
+    lv_style_set_bg_opa(style, 255);
+    lv_style_set_border_color(style, lv_color_hex(0xf48fb1));
+    lv_style_set_border_width(style, 1);
+};
+
+lv_style_t *get_style_checkbox_dark_INDICATOR_CHECKED() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_checkbox_dark_INDICATOR_CHECKED(style);
+    }
+    return style;
+};
+
+void add_style_checkbox_dark(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_add_style(obj, get_style_checkbox_dark_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_add_style(obj, get_style_checkbox_dark_INDICATOR_DEFAULT(), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+    lv_obj_add_style(obj, get_style_checkbox_dark_INDICATOR_CHECKED(), LV_PART_INDICATOR | LV_STATE_CHECKED);
+};
+
+void remove_style_checkbox_dark(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_remove_style(obj, get_style_checkbox_dark_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_remove_style(obj, get_style_checkbox_dark_INDICATOR_DEFAULT(), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+    lv_obj_remove_style(obj, get_style_checkbox_dark_INDICATOR_CHECKED(), LV_PART_INDICATOR | LV_STATE_CHECKED);
+};
+
+//
 //
 //
 
@@ -534,6 +603,7 @@ void add_style(lv_obj_t *obj, int32_t styleIndex) {
         add_style_switch_dark,
         add_style_keyboard_dark,
         add_style_spinner_dark,
+        add_style_checkbox_dark,
     };
     add_style_funcs[styleIndex](obj);
 }
@@ -551,6 +621,7 @@ void remove_style(lv_obj_t *obj, int32_t styleIndex) {
         remove_style_switch_dark,
         remove_style_keyboard_dark,
         remove_style_spinner_dark,
+        remove_style_checkbox_dark,
     };
     remove_style_funcs[styleIndex](obj);
 }
