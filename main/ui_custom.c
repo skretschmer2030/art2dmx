@@ -4,6 +4,7 @@
 #include "display.h"
 #include "storage_service.h"
 #include "wifi_manager.h"
+#include "artnet.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -393,6 +394,34 @@ static void wifi_connect_btn_cb(lv_event_t *e)
     wifi_manager_connect(s_ui_aps[idx].ssid, password, true);
 }
 
+static void update_diag_artnet_labels(void)
+{
+    artnet_status_t st;
+    artnet_get_status(&st);
+
+    if (objects.setup_diag_artnet_fps) {
+        if (st.online) {
+            lv_label_set_text_fmt(objects.setup_diag_artnet_fps, "%lu", (unsigned long)st.fps);
+        } else {
+            lv_label_set_text(objects.setup_diag_artnet_fps, "-");
+        }
+    }
+
+    if (objects.setup_diag_artnet_source_addr_lbl) {
+        if (st.online) {
+            lv_label_set_text_fmt(objects.setup_diag_artnet_source_addr_lbl, IPSTR, IP2STR(&st.source_ip));
+        } else {
+            lv_label_set_text(objects.setup_diag_artnet_source_addr_lbl, "-");
+        }
+    }
+}
+
+static void diag_refresh_timer_cb(lv_timer_t *t)
+{
+    (void)t;
+    update_diag_artnet_labels();
+}
+
 void ui_custom_init(void)
 {
     style_setup_tabview(objects.setup_tab_view);
@@ -426,4 +455,8 @@ void ui_custom_init(void)
 
     esp_event_handler_instance_register(
         WIFI_MGR_EVENTS, ESP_EVENT_ANY_ID, wifi_mgr_ui_event_handler, NULL, NULL);
+
+    /* Periodic (1 s) refresh of live sACN diagnostics (runs in LVGL task context) */
+    update_diag_artnet_labels();
+    lv_timer_create(diag_refresh_timer_cb, 1000, NULL);
 }

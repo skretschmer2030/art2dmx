@@ -56,6 +56,7 @@ typedef struct _objects_t {
     lv_obj_t *setup_tab_view;
     lv_obj_t *general_tab;
     lv_obj_t *setup_general_dot2_ip;
+    lv_obj_t *setup_general_dot2_ip_btn;
     lv_obj_t *wifi_tab;
     lv_obj_t *setup_wifi_ssid_container;
     lv_obj_t *setup_wifi_ssid_drop_down;
@@ -68,6 +69,8 @@ typedef struct _objects_t {
     lv_obj_t *diagnose_tab;
     lv_obj_t *setup_diag_own_ip;
     lv_obj_t *setup_diag_gateway_ip;
+    lv_obj_t *setup_diag_artnet_source_addr_lbl;
+    lv_obj_t *setup_diag_artnet_fps;
     lv_obj_t *setup_wifi_scanning_spinner_container;
 } objects_t;
 

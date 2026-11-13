@@ -6,6 +6,9 @@
 #include "ui/ui.h"
 #include "ui/screens.h"
 #include "wifi_manager.h"
+#include "artnet.h"
+
+#include <stdio.h>
 
 static lv_obj_t *find_settings_keyboard(void)
 {
@@ -88,6 +91,24 @@ void action_setup_general_dot2_ip_text_keyboard_show(lv_event_t *e) {
 void action_setup_general_dot2_ip_text_keyboard_hide(lv_event_t *e) {
     (void)e;
     hide_keyboard_for(objects.setup_general_dot2_ip, objects.general_tab);
+}
+
+void action_setup_general_dot2_ip_btn_pressed(lv_event_t *e) {
+    (void)e;
+    if (!objects.setup_general_dot2_ip) {
+        return;
+    }
+
+    // Take over the last known sACN sender IP (if any packet has been received yet)
+    artnet_status_t st;
+    artnet_get_status(&st);
+    if (st.source_ip.addr == 0) {
+        return;
+    }
+
+    char ip_str[16];
+    snprintf(ip_str, sizeof(ip_str), IPSTR, IP2STR(&st.source_ip));
+    lv_textarea_set_text(objects.setup_general_dot2_ip, ip_str);
 }
 
 void action_setup_wifi_trigger_scan(lv_event_t *e) {
