@@ -32,6 +32,12 @@
     "-v",
     "/dev:/dev"
   ],
+  "mounts": [
+    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.ssh,target=/root/.ssh,type=bind,readonly"
+  ],
+  "containerEnv": {
+    "SSH_AUTH_SOCK": "/root/.ssh/agent.sock"
+  },
   "postCreateCommand": "git config --global --add safe.directory /workspaces/art2dmx",
   "userEnvProbe": "loginInteractiveShell"
 }
