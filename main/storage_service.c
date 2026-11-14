@@ -1,4 +1,5 @@
 #include "storage_service.h"
+#include "storage_groups.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -22,6 +23,7 @@ typedef enum {
     STORAGE_JOB_SAVE_DEVICE_CFG = 1,
     STORAGE_JOB_SAVE_SCENE_META,
     STORAGE_JOB_SAVE_PRESET_BLOB,
+    STORAGE_JOB_SAVE_GROUPS,
 } storage_job_type_t;
 
 typedef struct {
@@ -85,40 +87,7 @@ static void init_defaults_in_ram(void)
     }
 
     // Fixture groups from dot2 showfile (bit 0=MH, 1=Spots, 2=Front, 3=Back, 4=Effect)
-    memset(s_groups, 0, sizeof(s_groups));
-
-    // MH: MH 1..2 (Hero Wash 640 FX, 91..140) + H340FX16 1..2 (Hero Wash 340FX, 171..202)
-    s_groups[0].id = 1;
-    snprintf(s_groups[0].name, sizeof(s_groups[0].name), "MH");
-    s_groups[0].ranges[0] = (dmx_channel_range_t){ .start = 91,  .end = 140 };
-    s_groups[0].ranges[1] = (dmx_channel_range_t){ .start = 171, .end = 202 };
-    s_groups[0].range_count = 2;
-
-    // Spots: Spot (89) + Dim 1 (90) + Spot Kreuz (LED RGBW, 167..170)
-    s_groups[1].id = 2;
-    snprintf(s_groups[1].name, sizeof(s_groups[1].name), "Spots");
-    s_groups[1].ranges[0] = (dmx_channel_range_t){ .start = 89,  .end = 90 };
-    s_groups[1].ranges[1] = (dmx_channel_range_t){ .start = 167, .end = 170 };
-    s_groups[1].range_count = 2;
-
-    // Front: Front Light 1..4 (LED Theatre COB 200, 49..88)
-    s_groups[2].id = 3;
-    snprintf(s_groups[2].name, sizeof(s_groups[2].name), "Front");
-    s_groups[2].ranges[0] = (dmx_channel_range_t){ .start = 49,  .end = 88 };
-    s_groups[2].range_count = 1;
-
-    // Back: Back Light 1..4 (LED Silent Par 6 QCL, 1..24)
-    s_groups[3].id = 4;
-    snprintf(s_groups[3].name, sizeof(s_groups[3].name), "Back");
-    s_groups[3].ranges[0] = (dmx_channel_range_t){ .start = 1,   .end = 24 };
-    s_groups[3].range_count = 1;
-
-    // Effect: Effect Light 1..4 (SeParQuad, 25..48) + xBrick 1..2 (141..166)
-    s_groups[4].id = 5;
-    snprintf(s_groups[4].name, sizeof(s_groups[4].name), "Effect");
-    s_groups[4].ranges[0] = (dmx_channel_range_t){ .start = 25,  .end = 48 };
-    s_groups[4].ranges[1] = (dmx_channel_range_t){ .start = 141, .end = 166 };
-    s_groups[4].range_count = 2;
+    storage_groups_init_defaults(s_groups);
 }
 
 /* --------------------------------------------------------------------------
@@ -284,6 +253,12 @@ static void storage_worker_task(void *arg)
                 xSemaphoreGive(s_cache_mutex);
                 write_preset_blob_to_nvs_and_spiffs(job.slot_index, &preset_copy);
                 write_scene_meta_to_nvs_and_spiffs(meta_copy);
+            } else if (job.type == STORAGE_JOB_SAVE_GROUPS) {
+                fixture_group_t groups_copy[STORAGE_MAX_GROUPS];
+                xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+                memcpy(groups_copy, s_groups, sizeof(groups_copy));
+                xSemaphoreGive(s_cache_mutex);
+                storage_groups_write_spiffs(groups_copy, s_spiffs_mounted);
             }
         }
     }
@@ -328,9 +303,10 @@ esp_err_t storage_service_init(void)
         ESP_LOGW(TAG, "SPIFFS mount skipped (%s); running on NVS persistence", esp_err_to_name(spiffs_err));
     }
 
-    // 3. Populate defaults then overlay saved NVS data
+    // 3. Populate defaults then overlay saved NVS data & /spiffs/groups.json
     init_defaults_in_ram();
     load_all_from_nvs();
+    storage_groups_load_or_write_defaults(s_groups, s_spiffs_mounted);
 
     // 4. Spawn TaskStorage on Core 1, Priority 1 (per Specification Section 5)
     BaseType_t ok = xTaskCreatePinnedToCore(storage_worker_task, "TaskStorage", 4096, NULL, 1, NULL, 1);
@@ -459,6 +435,44 @@ esp_err_t storage_get_fixture_group(uint8_t group_index, fixture_group_t *out_gr
     *out_group = s_groups[group_index];
     xSemaphoreGive(s_cache_mutex);
     return ESP_OK;
+}
+
+esp_err_t storage_save_groups_async(const fixture_group_t groups[STORAGE_MAX_GROUPS])
+{
+    if (!groups) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    memcpy(s_groups, groups, sizeof(s_groups));
+    xSemaphoreGive(s_cache_mutex);
+
+    storage_job_t job = { .type = STORAGE_JOB_SAVE_GROUPS, .slot_index = 0 };
+    if (xQueueSend(s_storage_queue, &job, pdMS_TO_TICKS(100)) != pdTRUE) {
+        ESP_LOGW(TAG, "Storage queue full; groups write deferred");
+        return ESP_ERR_TIMEOUT;
+    }
+    return ESP_OK;
+}
+
+esp_err_t storage_import_groups_json(const char *json_str)
+{
+    fixture_group_t parsed[STORAGE_MAX_GROUPS];
+    esp_err_t err = storage_groups_parse_json(json_str, parsed);
+    if (err != ESP_OK) {
+        return err;
+    }
+    return storage_save_groups_async(parsed);
+}
+
+char *storage_export_groups_json(void)
+{
+    fixture_group_t groups_copy[STORAGE_MAX_GROUPS];
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    memcpy(groups_copy, s_groups, sizeof(groups_copy));
+    xSemaphoreGive(s_cache_mutex);
+
+    return storage_groups_format_json(groups_copy);
 }
 
 static void set_channel_bit(uint8_t mask[DMX_MASK_BYTES], uint16_t dmx_ch_1based)

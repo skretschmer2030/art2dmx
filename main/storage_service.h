@@ -125,6 +125,21 @@ esp_err_t storage_rename_scene_async(uint8_t slot_index, const char *new_name);
 esp_err_t storage_get_fixture_group(uint8_t group_index, fixture_group_t *out_group);
 
 /**
+ * @brief Replace all fixture groups in RAM and persist to /spiffs/groups.json via TaskStorage.
+ */
+esp_err_t storage_save_groups_async(const fixture_group_t groups[STORAGE_MAX_GROUPS]);
+
+/**
+ * @brief Parse & validate a groups JSON string, update RAM cache, and persist to /spiffs/groups.json.
+ */
+esp_err_t storage_import_groups_json(const char *json_str);
+
+/**
+ * @brief Serialize the current fixture groups to a formatted JSON string (caller must free()).
+ */
+char *storage_export_groups_json(void);
+
+/**
  * @brief Build a 64-byte (512-bit) channel mask from a bitmask of selected fixture groups.
  *
  * @param[in]  group_selection_bits Bit i = 1 includes group i; 0xFF includes all 512 channels.
