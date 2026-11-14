@@ -6,6 +6,7 @@
 #include "display.h"
 #include "storage_service.h"
 #include "wifi_manager.h"
+#include "web_server.h"
 #include "artnet.h"
 #include "scene_manager.h"
 #include "dmx_engine.h"
@@ -24,6 +25,9 @@ void app_main(void)
 
     // 1b. Initialize Wi-Fi Manager and start TaskWifiMgr on Core 0
     ESP_ERROR_CHECK(wifi_manager_init());
+
+    // 1b2. Initialize minimal HTTP web interface on Core 1
+    ESP_ERROR_CHECK(web_server_init());
 
     // 1c. Initialize Art-Net/sACN UDP receiver and start TaskArtNet on Core 0
     ESP_ERROR_CHECK(artnet_init());
