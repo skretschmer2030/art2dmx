@@ -26,8 +26,27 @@ static uint8_t               s_output_buf[DMX_UNIVERSE_SIZE];
 static uint8_t               s_frozen_snapshot[DMX_UNIVERSE_SIZE];
 static fader_engine_t        s_fader;
 
+static bool masks_overlap(const uint8_t *a, const uint8_t *b)
+{
+    for (int i = 0; i < DMX_MASK_BYTES; i++) {
+        if ((a[i] & b[i]) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void start_fader_locked(const dmx_preset_file_t *preset, uint32_t fade_ms)
 {
+    /* Finish any previous in-flight fade so rapid multi-scene taps don't leave channels mid-fade */
+    if (s_fader.is_fading) {
+        for (int ch = 0; ch < DMX_UNIVERSE_SIZE; ch++) {
+            if (s_fader.active_mask[ch / 8] & (1U << (ch % 8))) {
+                s_output_buf[ch] = s_fader.target_values[ch];
+            }
+        }
+    }
+
     memcpy(s_fader.start_values, s_output_buf, DMX_UNIVERSE_SIZE);
     memcpy(s_fader.target_values, preset->dmx_values, DMX_UNIVERSE_SIZE);
     memcpy(s_fader.active_mask, preset->channel_mask, DMX_MASK_BYTES);
@@ -83,7 +102,7 @@ static void artnet_event_handler(void *arg, esp_event_base_t event_base,
         taskENTER_CRITICAL(&s_mux);
         s_state.source_mode = SCENE_SOURCE_STANDALONE;
         if (has_fallback) {
-            s_state.active_slot = fallback_slot;
+            s_state.active_slots_mask = (uint16_t)(1U << fallback_slot);
             uint32_t fade_ms = cfg.auto_fade_on_failover ? meta.fade_ms : 0;
             start_fader_locked(&preset, fade_ms);
         }
@@ -115,9 +134,9 @@ esp_err_t scene_manager_init(void)
         !meta.is_empty &&
         storage_load_preset(init_slot, &preset) == ESP_OK) {
         start_fader_locked(&preset, 0);
-        s_state.active_slot = init_slot;
+        s_state.active_slots_mask = (uint16_t)(1U << init_slot);
     } else {
-        s_state.active_slot = 0xFF;
+        s_state.active_slots_mask = 0;
     }
 
     artnet_status_t st;
@@ -127,9 +146,9 @@ esp_err_t scene_manager_init(void)
     ESP_ERROR_CHECK(esp_event_handler_register(ARTNET_EVENTS, ESP_EVENT_ANY_ID,
                                                &artnet_event_handler, NULL));
 
-    ESP_LOGI(TAG, "Initialized (mode=%s, active_slot=%u)",
+    ESP_LOGI(TAG, "Initialized (mode=%s, active_mask=0x%03X)",
              (s_state.source_mode == SCENE_SOURCE_LIVE_SACN) ? "LIVE_SACN" : "STANDALONE",
-             (unsigned)s_state.active_slot);
+             (unsigned)s_state.active_slots_mask);
     return ESP_OK;
 }
 
@@ -152,19 +171,59 @@ esp_err_t scene_manager_recall(uint8_t slot_index)
         return err;
     }
 
+    uint16_t cur_mask;
+    scene_source_mode_t cur_mode;
     taskENTER_CRITICAL(&s_mux);
-    /* If currently in LIVE_SACN, snapshot live sACN into s_output_buf as crossfade start */
-    if (s_state.source_mode == SCENE_SOURCE_LIVE_SACN) {
-        bool online = false;
-        artnet_get_dmx(s_output_buf, &online);
-    }
-    s_state.source_mode = SCENE_SOURCE_STANDALONE;
-    s_state.active_slot = slot_index;
-    start_fader_locked(&preset, meta.fade_ms);
+    cur_mask = s_state.active_slots_mask;
+    cur_mode = s_state.source_mode;
     taskEXIT_CRITICAL(&s_mux);
 
-    ESP_LOGI(TAG, "Recalled slot #%u '%s' (fade=%lu ms)",
-             (unsigned)(slot_index + 1), meta.name, (unsigned long)meta.fade_ms);
+    bool already_active = (cur_mode == SCENE_SOURCE_STANDALONE) && ((cur_mask & (1U << slot_index)) != 0);
+
+    if (already_active) {
+        /* Toggle OFF: fade this scene's masked channels back to 0 */
+        dmx_preset_file_t zero_preset;
+        memset(zero_preset.dmx_values, 0, sizeof(zero_preset.dmx_values));
+        memcpy(zero_preset.channel_mask, preset.channel_mask, DMX_MASK_BYTES);
+
+        taskENTER_CRITICAL(&s_mux);
+        s_state.active_slots_mask &= (uint16_t)~(1U << slot_index);
+        start_fader_locked(&zero_preset, meta.fade_ms);
+        taskEXIT_CRITICAL(&s_mux);
+
+        ESP_LOGI(TAG, "Deactivated slot #%u '%s' (fade=%lu ms)",
+                 (unsigned)(slot_index + 1), meta.name, (unsigned long)meta.fade_ms);
+    } else {
+        /* Activate: deselect any currently active scenes whose channel_mask overlaps */
+        uint16_t new_mask = (cur_mode == SCENE_SOURCE_STANDALONE) ? cur_mask : 0;
+        for (uint8_t other = 0; other < STORAGE_MAX_SCENES; other++) {
+            if ((new_mask & (1U << other)) == 0) {
+                continue;
+            }
+            dmx_preset_file_t other_preset;
+            if (storage_load_preset(other, &other_preset) == ESP_OK &&
+                masks_overlap(other_preset.channel_mask, preset.channel_mask)) {
+                new_mask &= (uint16_t)~(1U << other);
+            }
+        }
+        new_mask |= (uint16_t)(1U << slot_index);
+
+        taskENTER_CRITICAL(&s_mux);
+        /* If currently in LIVE_SACN, snapshot live sACN into s_output_buf as crossfade start */
+        if (s_state.source_mode == SCENE_SOURCE_LIVE_SACN) {
+            bool online = false;
+            artnet_get_dmx(s_output_buf, &online);
+        }
+        s_state.source_mode = SCENE_SOURCE_STANDALONE;
+        s_state.active_slots_mask = new_mask;
+        start_fader_locked(&preset, meta.fade_ms);
+        taskEXIT_CRITICAL(&s_mux);
+
+        ESP_LOGI(TAG, "Recalled slot #%u '%s' (fade=%lu ms, active_mask=0x%03X)",
+                 (unsigned)(slot_index + 1), meta.name, (unsigned long)meta.fade_ms,
+                 (unsigned)new_mask);
+    }
+
     esp_event_post(SCENE_EVENTS, SCENE_EVENT_STATE_CHANGED, NULL, 0, 0);
     return ESP_OK;
 }
@@ -192,7 +251,8 @@ esp_err_t scene_manager_capture_staging(void)
 
 esp_err_t scene_manager_save_staged(uint8_t slot_index,
                                     const char *name,
-                                    uint8_t group_selection_bits)
+                                    uint8_t group_selection_bits,
+                                    uint32_t color_hex)
 {
     if (slot_index >= STORAGE_MAX_SCENES) {
         return ESP_ERR_INVALID_ARG;
@@ -208,6 +268,7 @@ esp_err_t scene_manager_save_staged(uint8_t slot_index,
     } else if (meta.is_empty || meta.name[0] == '\0') {
         snprintf(meta.name, sizeof(meta.name), "Scene %u", (unsigned)(slot_index + 1));
     }
+    meta.color_hex = color_hex;
     meta.is_empty = false;
 
     dmx_preset_file_t preset;

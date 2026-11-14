@@ -13,7 +13,7 @@ extern "C" {
 ESP_EVENT_DECLARE_BASE(SCENE_EVENTS);
 
 typedef enum {
-    SCENE_EVENT_STATE_CHANGED = 0,  // source_mode / active_slot / blackout changed
+    SCENE_EVENT_STATE_CHANGED = 0,  // source_mode / active_slots_mask / blackout changed
     SCENE_EVENT_SAVED,              // payload: uint8_t slot_index (0..STORAGE_MAX_SCENES-1)
 } scene_event_id_t;
 
@@ -25,7 +25,7 @@ typedef enum {
 typedef struct {
     scene_source_mode_t source_mode;
     bool                blackout;
-    uint8_t             active_slot;        // 0..STORAGE_MAX_SCENES-1, or 0xFF if none
+    uint16_t            active_slots_mask;  // bit i = 1 if slot i (0..STORAGE_MAX_SCENES-1) is active
     bool                is_fading;
 } scene_manager_state_t;
 
@@ -47,12 +47,13 @@ esp_err_t scene_manager_recall(uint8_t slot_index);
 esp_err_t scene_manager_capture_staging(void);
 
 /**
- * @brief Save the frozen staging snapshot to slot_index with the given name and group bitmask
- *        (bit 0=MH, 1=Spots, 2=Front, 3=Back, 4=Effect, 0xFF=All).
+ * @brief Save the frozen staging snapshot to slot_index with the given name, group bitmask
+ *        (bit 0=MH, 1=Spots, 2=Front, 3=Back, 4=Effect, 0xFF=All), and UI tile color.
  */
 esp_err_t scene_manager_save_staged(uint8_t slot_index,
                                     const char *name,
-                                    uint8_t group_selection_bits);
+                                    uint8_t group_selection_bits,
+                                    uint32_t color_hex);
 
 /**
  * @brief Enable or disable non-destructive Blackout (forces all 512 channels to 0).
