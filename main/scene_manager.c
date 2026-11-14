@@ -263,6 +263,8 @@ esp_err_t scene_manager_save_staged(uint8_t slot_index,
         return ESP_ERR_INVALID_ARG;
     }
 
+    bool metadata_only = (group_selection_bits == 0) && !meta.is_empty;
+
     if (name != NULL && name[0] != '\0') {
         snprintf(meta.name, sizeof(meta.name), "%s", name);
     } else if (meta.is_empty || meta.name[0] == '\0') {
@@ -272,11 +274,15 @@ esp_err_t scene_manager_save_staged(uint8_t slot_index,
     meta.is_empty = false;
 
     dmx_preset_file_t preset;
-    taskENTER_CRITICAL(&s_mux);
-    memcpy(preset.dmx_values, s_frozen_snapshot, DMX_UNIVERSE_SIZE);
-    taskEXIT_CRITICAL(&s_mux);
+    if (metadata_only && storage_load_preset(slot_index, &preset) == ESP_OK) {
+        /* Preserve existing DMX values and channel_mask; only name & color are updated */
+    } else {
+        taskENTER_CRITICAL(&s_mux);
+        memcpy(preset.dmx_values, s_frozen_snapshot, DMX_UNIVERSE_SIZE);
+        taskEXIT_CRITICAL(&s_mux);
 
-    storage_build_channel_mask(group_selection_bits, preset.channel_mask);
+        storage_build_channel_mask(group_selection_bits, preset.channel_mask);
+    }
 
     esp_err_t err = storage_save_preset_async(slot_index, &preset, &meta);
     if (err == ESP_OK) {

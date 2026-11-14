@@ -198,3 +198,16 @@ void action_blackout_clicked(lv_event_t *e) {
     bool blackout = btn ? lv_obj_has_state(btn, LV_STATE_CHECKED) : false;
     scene_manager_set_blackout(blackout);
 }
+
+void action_scene_store_name_keyboard_show(lv_event_t *e) {
+    (void)e;
+    ui_custom_show_main_keyboard(true);
+}
+
+void action_scene_store_name_keyboard_hide(lv_event_t *e) {
+    (void)e;
+    ui_custom_show_main_keyboard(false);
+    if (objects.scene_store_name_text) {
+        lv_obj_remove_state(objects.scene_store_name_text, LV_STATE_FOCUSED);
+    }
+}

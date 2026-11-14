@@ -49,6 +49,8 @@ esp_err_t scene_manager_capture_staging(void);
 /**
  * @brief Save the frozen staging snapshot to slot_index with the given name, group bitmask
  *        (bit 0=MH, 1=Spots, 2=Front, 3=Back, 4=Effect, 0xFF=All), and UI tile color.
+ *        If group_selection_bits == 0 on an existing (non-empty) slot, only name and
+ *        color_hex are updated and the existing DMX values and channel mask are preserved.
  */
 esp_err_t scene_manager_save_staged(uint8_t slot_index,
                                     const char *name,

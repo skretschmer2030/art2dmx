@@ -231,6 +231,24 @@
       "componentGroups": [],
       "userProperties": [],
       "name": "BlackoutClicked"
+    },
+    {
+      "objID": "bfb48ea9-2faa-4eb0-a48d-9afefcfa78af",
+      "components": [],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "sceneStoreNameKeyboardShow"
+    },
+    {
+      "objID": "e953800a-cda6-47fd-c54f-404c96a665e7",
+      "components": [],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "sceneStoreNameKeyboardHide"
     }
   ],
   "userPages": [
@@ -986,7 +1004,43 @@
                         "childStyles": []
                       },
                       "timeline": [],
-                      "eventHandlers": [],
+                      "eventHandlers": [
+                        {
+                          "objID": "73875f90-f66f-41a0-ff35-4ed91cfea4c9",
+                          "eventName": "FOCUSED",
+                          "handlerType": "action",
+                          "action": "sceneStoreNameKeyboardShow",
+                          "userData": 0
+                        },
+                        {
+                          "objID": "ff995294-e9ef-4fe8-aeee-96694083b517",
+                          "eventName": "DEFOCUSED",
+                          "handlerType": "action",
+                          "action": "sceneStoreNameKeyboardHide",
+                          "userData": 0
+                        },
+                        {
+                          "objID": "902e21d0-f910-425d-ec34-e4e50efd12ce",
+                          "eventName": "CANCEL",
+                          "handlerType": "action",
+                          "action": "sceneStoreNameKeyboardHide",
+                          "userData": 0
+                        },
+                        {
+                          "objID": "b66d667e-aa66-41cc-82ad-dbfa8ba6948d",
+                          "eventName": "READY",
+                          "handlerType": "action",
+                          "action": "sceneStoreNameKeyboardHide",
+                          "userData": 0
+                        },
+                        {
+                          "objID": "aa1225c7-3363-43f8-c381-c16bdcfcbb96",
+                          "eventName": "CLICKED",
+                          "handlerType": "action",
+                          "action": "sceneStoreNameKeyboardShow",
+                          "userData": 0
+                        }
+                      ],
                       "identifier": "SceneStoreNameText",
                       "leftUnit": "px",
                       "topUnit": "px",
@@ -1595,7 +1649,7 @@
                             "definition": {
                               "MAIN": {
                                 "DEFAULT": {
-                                  "bg_color": "#002368"
+                                  "bg_color": "#868686"
                                 }
                               }
                             }

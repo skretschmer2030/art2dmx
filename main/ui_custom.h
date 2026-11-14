@@ -5,6 +5,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /**
@@ -22,6 +23,11 @@ void ui_custom_update_scene_buttons(void);
  * @brief Capture staging snapshot and open the Store Scene modal for slot (0..11).
  */
 void ui_custom_open_scene_store_modal(uint8_t slot);
+
+/**
+ * @brief Show or hide the Store Scene modal on-screen keyboard and adjust modal alignment.
+ */
+void ui_custom_show_main_keyboard(bool show);
 
 #ifdef __cplusplus
 }

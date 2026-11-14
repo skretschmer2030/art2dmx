@@ -270,6 +270,11 @@ void create_screen_main() {
                             lv_textarea_set_max_length(obj, 128);
                             lv_textarea_set_one_line(obj, true);
                             lv_textarea_set_password_mode(obj, false);
+                            lv_obj_add_event_cb(obj, action_scene_store_name_keyboard_show, LV_EVENT_FOCUSED, (void *)0);
+                            lv_obj_add_event_cb(obj, action_scene_store_name_keyboard_hide, LV_EVENT_DEFOCUSED, (void *)0);
+                            lv_obj_add_event_cb(obj, action_scene_store_name_keyboard_hide, LV_EVENT_CANCEL, (void *)0);
+                            lv_obj_add_event_cb(obj, action_scene_store_name_keyboard_hide, LV_EVENT_READY, (void *)0);
+                            lv_obj_add_event_cb(obj, action_scene_store_name_keyboard_show, LV_EVENT_CLICKED, (void *)0);
                         }
                         {
                             lv_obj_t *obj = lv_obj_create(parent_obj);
@@ -380,7 +385,7 @@ void create_screen_main() {
                                     objects.scene_store_color_btn12 = obj;
                                     lv_obj_set_pos(obj, 0, 0);
                                     lv_obj_set_size(obj, 36, 36);
-                                    lv_obj_set_style_bg_color(obj, lv_color_hex(0x002368), LV_PART_MAIN | LV_STATE_DEFAULT);
+                                    lv_obj_set_style_bg_color(obj, lv_color_hex(0x868686), LV_PART_MAIN | LV_STATE_DEFAULT);
                                 }
                             }
                         }

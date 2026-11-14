@@ -427,12 +427,6 @@ static void diag_refresh_timer_cb(lv_timer_t *t)
 static uint8_t s_store_slot = 0;
 static uint32_t s_store_color_hex = 0xFFB300;
 
-static const uint32_t s_swatch_colors[12] = {
-    0xFFB300, 0xF43F5E, 0xFF6B00, 0x10B981,
-    0x00E5FF, 0x8B5CF6, 0xFF0000, 0xF8FAFC,
-    0x06A900, 0x040300, 0x0458FB, 0x002368,
-};
-
 static lv_obj_t *get_color_swatch_btn(size_t idx)
 {
     lv_obj_t *const btns[12] = {
@@ -446,6 +440,16 @@ static lv_obj_t *get_color_swatch_btn(size_t idx)
     return (idx < 12) ? btns[idx] : NULL;
 }
 
+static uint32_t get_color_swatch_hex(size_t idx)
+{
+    lv_obj_t *btn = get_color_swatch_btn(idx);
+    if (!btn) {
+        return 0xFFB300U;
+    }
+    lv_color_t col = lv_obj_get_style_bg_color(btn, LV_PART_MAIN | LV_STATE_DEFAULT);
+    return lv_color_to_u32(col) & 0x00FFFFFFU;
+}
+
 static void update_color_swatch_selection(void)
 {
     for (size_t i = 0; i < 12; i++) {
@@ -453,7 +457,7 @@ static void update_color_swatch_selection(void)
         if (!btn) {
             continue;
         }
-        bool selected = (s_swatch_colors[i] == s_store_color_hex);
+        bool selected = (get_color_swatch_hex(i) == s_store_color_hex);
         if (selected) {
             lv_obj_set_style_border_width(btn, 3, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_border_color(btn, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -472,7 +476,7 @@ static void scene_store_color_btn_cb(lv_event_t *e)
     lv_obj_t *target = lv_event_get_target_obj(e);
     for (size_t i = 0; i < 12; i++) {
         if (get_color_swatch_btn(i) == target) {
-            s_store_color_hex = s_swatch_colors[i];
+            s_store_color_hex = get_color_swatch_hex(i);
             update_color_swatch_selection();
             break;
         }
@@ -579,7 +583,7 @@ void ui_custom_update_scene_buttons(void)
     }
 }
 
-static void show_main_keyboard(bool show)
+void ui_custom_show_main_keyboard(bool show)
 {
     lv_obj_t *modal = objects.main_store_scene_popup_container;
     if (objects.main_keyboard) {
@@ -615,7 +619,7 @@ void ui_custom_open_scene_store_modal(uint8_t slot)
     }
 
     if (objects.scene_store_title_lbl) {
-        lv_label_set_text_fmt(objects.scene_store_title_lbl, "Store Scene #%02u", (unsigned)(slot + 1));
+        lv_label_set_text_fmt(objects.scene_store_title_lbl, "Scene #%02u", (unsigned)(slot + 1));
     }
     if (objects.scene_store_name_text) {
         lv_textarea_set_text(objects.scene_store_name_text, meta.is_empty ? "" : meta.name);
@@ -632,13 +636,13 @@ void ui_custom_open_scene_store_modal(uint8_t slot)
     };
     for (size_t i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) {
         if (checks[i]) {
-            lv_obj_add_state(checks[i], LV_STATE_CHECKED);
+            lv_obj_remove_state(checks[i], LV_STATE_CHECKED);
         }
     }
 
-    show_main_keyboard(false);
+    ui_custom_show_main_keyboard(false);
 
-    s_store_color_hex = meta.is_empty ? s_swatch_colors[slot % 12] : meta.color_hex;
+    s_store_color_hex = meta.is_empty ? get_color_swatch_hex(slot % 12) : meta.color_hex;
     update_color_swatch_selection();
 
     if (objects.main_store_scene_popup_container) {
@@ -649,25 +653,12 @@ void ui_custom_open_scene_store_modal(uint8_t slot)
 
 static void close_scene_store_modal(void)
 {
-    show_main_keyboard(false);
+    ui_custom_show_main_keyboard(false);
     if (objects.scene_store_name_text) {
         lv_obj_remove_state(objects.scene_store_name_text, LV_STATE_FOCUSED);
     }
     if (objects.main_store_scene_popup_container) {
         lv_obj_add_flag(objects.main_store_scene_popup_container, LV_OBJ_FLAG_HIDDEN);
-    }
-}
-
-static void scene_store_name_event_cb(lv_event_t *e)
-{
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_FOCUSED) {
-        show_main_keyboard(true);
-    } else if (code == LV_EVENT_READY || code == LV_EVENT_CANCEL || code == LV_EVENT_DEFOCUSED) {
-        show_main_keyboard(false);
-        if (objects.scene_store_name_text) {
-            lv_obj_remove_state(objects.scene_store_name_text, LV_STATE_FOCUSED);
-        }
     }
 }
 
@@ -816,9 +807,6 @@ void ui_custom_init(void)
     ui_custom_update_scene_buttons();
 
     /* Wire up Store Scene modal controls */
-    if (objects.scene_store_name_text) {
-        lv_obj_add_event_cb(objects.scene_store_name_text, scene_store_name_event_cb, LV_EVENT_ALL, NULL);
-    }
     if (objects.scene_store_all_check) {
         lv_obj_add_event_cb(objects.scene_store_all_check, scene_store_all_check_cb, LV_EVENT_VALUE_CHANGED, NULL);
     }
@@ -837,7 +825,7 @@ void ui_custom_init(void)
     for (size_t i = 0; i < 12; i++) {
         lv_obj_t *btn = get_color_swatch_btn(i);
         if (btn) {
-            lv_obj_set_style_bg_color(btn, lv_color_hex(s_swatch_colors[i]), LV_PART_MAIN | LV_STATE_PRESSED);
+            lv_obj_set_style_bg_color(btn, lv_color_hex(get_color_swatch_hex(i)), LV_PART_MAIN | LV_STATE_PRESSED);
             lv_obj_add_event_cb(btn, scene_store_color_btn_cb, LV_EVENT_CLICKED, NULL);
         }
     }

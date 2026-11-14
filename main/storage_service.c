@@ -84,40 +84,41 @@ static void init_defaults_in_ram(void)
         }
     }
 
-    // Default fixture groups (bit 0=MH, 1=Spots, 2=Front, 3=Back, 4=Effect)
+    // Fixture groups from dot2 showfile (bit 0=MH, 1=Spots, 2=Front, 3=Back, 4=Effect)
     memset(s_groups, 0, sizeof(s_groups));
 
+    // MH: MH 1..2 (Hero Wash 640 FX, 91..140) + H340FX16 1..2 (Hero Wash 340FX, 171..202)
     s_groups[0].id = 1;
     snprintf(s_groups[0].name, sizeof(s_groups[0].name), "MH");
-    s_groups[0].ranges[0] = (dmx_channel_range_t){ .start = 49,  .end = 64 };
-    s_groups[0].ranges[1] = (dmx_channel_range_t){ .start = 81,  .end = 96 };
-    s_groups[0].ranges[2] = (dmx_channel_range_t){ .start = 120, .end = 135 };
-    s_groups[0].range_count = 3;
-    s_groups[0].single_channels[0] = 200;
-    s_groups[0].single_count = 1;
+    s_groups[0].ranges[0] = (dmx_channel_range_t){ .start = 91,  .end = 140 };
+    s_groups[0].ranges[1] = (dmx_channel_range_t){ .start = 171, .end = 202 };
+    s_groups[0].range_count = 2;
 
+    // Spots: Spot (89) + Dim 1 (90) + Spot Kreuz (LED RGBW, 167..170)
     s_groups[1].id = 2;
     snprintf(s_groups[1].name, sizeof(s_groups[1].name), "Spots");
-    s_groups[1].ranges[0] = (dmx_channel_range_t){ .start = 29,  .end = 48 };
-    s_groups[1].range_count = 1;
+    s_groups[1].ranges[0] = (dmx_channel_range_t){ .start = 89,  .end = 90 };
+    s_groups[1].ranges[1] = (dmx_channel_range_t){ .start = 167, .end = 170 };
+    s_groups[1].range_count = 2;
 
+    // Front: Front Light 1..4 (LED Theatre COB 200, 49..88)
     s_groups[2].id = 3;
     snprintf(s_groups[2].name, sizeof(s_groups[2].name), "Front");
-    s_groups[2].ranges[0] = (dmx_channel_range_t){ .start = 1,  .end = 12 };
-    s_groups[2].ranges[1] = (dmx_channel_range_t){ .start = 30, .end = 34 };
-    s_groups[2].range_count = 2;
+    s_groups[2].ranges[0] = (dmx_channel_range_t){ .start = 49,  .end = 88 };
+    s_groups[2].range_count = 1;
 
+    // Back: Back Light 1..4 (LED Silent Par 6 QCL, 1..24)
     s_groups[3].id = 4;
     snprintf(s_groups[3].name, sizeof(s_groups[3].name), "Back");
-    s_groups[3].ranges[0] = (dmx_channel_range_t){ .start = 13,  .end = 28 };
-    s_groups[3].ranges[1] = (dmx_channel_range_t){ .start = 100, .end = 115 };
-    s_groups[3].range_count = 2;
+    s_groups[3].ranges[0] = (dmx_channel_range_t){ .start = 1,   .end = 24 };
+    s_groups[3].range_count = 1;
 
+    // Effect: Effect Light 1..4 (SeParQuad, 25..48) + xBrick 1..2 (141..166)
     s_groups[4].id = 5;
     snprintf(s_groups[4].name, sizeof(s_groups[4].name), "Effect");
-    s_groups[4].single_channels[0] = 150;
-    s_groups[4].single_channels[1] = 151;
-    s_groups[4].single_count = 2;
+    s_groups[4].ranges[0] = (dmx_channel_range_t){ .start = 25,  .end = 48 };
+    s_groups[4].ranges[1] = (dmx_channel_range_t){ .start = 141, .end = 166 };
+    s_groups[4].range_count = 2;
 }
 
 /* --------------------------------------------------------------------------
