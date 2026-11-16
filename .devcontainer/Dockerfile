@@ -11,10 +11,12 @@ RUN apt-get update -y && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Symlink the ESP-IDF python virtual environment to a stable path for VS Code settings
-RUN ln -s /opt/esp/python_env/idf*_env /opt/esp/python_env/default
+RUN ln -sfn "$(ls -d /opt/esp/python_env/idf*_env | head -n 1)" /opt/esp/python_env/default
 
-# Source ESP-IDF export script in interactive shells
+# Source ESP-IDF export script silently in interactive shells
 RUN echo "source /opt/esp/idf/export.sh > /dev/null 2>&1" >> ~/.bashrc
 
-ENTRYPOINT [ "/opt/esp/entrypoint.sh" ]
+# Reset base image ENTRYPOINT so the devcontainer stays running in the background
+# and does not pollute stdout with the entrypoint banner during server attach
+ENTRYPOINT []
 CMD [ "/bin/bash" ]

@@ -6,6 +6,7 @@
       "DOCKER_TAG": "latest"
     }
   },
+  "overrideCommand": true,
   "customizations": {
     "vscode": {
       "settings": {
@@ -28,12 +29,11 @@
     }
   },
   "runArgs": [
-    "--privileged",
-    "-v",
-    "/dev:/dev"
+    "--privileged"
   ],
   "mounts": [
-    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.ssh,target=/root/.ssh,type=bind,readonly"
+    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.ssh,target=/root/.ssh,type=bind,readonly",
+    "source=/dev,target=/dev,type=bind"
   ],
   "containerEnv": {
     "SSH_AUTH_SOCK": "/root/.ssh/agent.sock"

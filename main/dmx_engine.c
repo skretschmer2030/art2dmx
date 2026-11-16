@@ -7,7 +7,10 @@
 #include "driver/uart.h"
 #include "esp_check.h"
 #include "esp_log.h"
+#include "esp_rom_gpio.h"
 #include "esp_rom_sys.h"
+#include "soc/gpio_sig_map.h"
+#include "soc/gpio_struct.h"
 
 #include "scene_manager.h"
 
@@ -42,22 +45,34 @@ static void dmx_out_task(void *arg)
         scene_manager_render_frame(&s_tx_frame[1]);
 
         /* 2. Hardware Break: force TX line LOW (SPACE) for 100 us */
-        uart_set_line_inverse(DMX_UART_NUM, UART_SIGNAL_TXD_INV);
+        GPIO.func_out_sel_cfg[DMX_TX_PIN].inv_sel = 1;
         esp_rom_delay_us(DMX_BREAK_US);
 
         /* 3. Mark-After-Break (MAB): restore TX line HIGH (MARK) for 12 us */
-        uart_set_line_inverse(DMX_UART_NUM, UART_SIGNAL_INV_DISABLE);
+        GPIO.func_out_sel_cfg[DMX_TX_PIN].inv_sel = 0;
         esp_rom_delay_us(DMX_MAB_US);
 
         /* 4. Transmit Start Code + 512 channels at 250 kBd 8N2 (~22.6 ms) */
         uart_write_bytes(DMX_UART_NUM, s_tx_frame, DMX_FRAME_SIZE);
-        uart_wait_tx_done(DMX_UART_NUM, pdMS_TO_TICKS(DMX_PERIOD_MS));
+        uart_wait_tx_done(DMX_UART_NUM, pdMS_TO_TICKS(50));
 
         s_frame_count++;
 
         /* 5. Align next frame to strict 25 ms (40 Hz) period */
         vTaskDelayUntil(&last_wake, period_ticks);
     }
+}
+
+static void configure_dmx_tx_pin(gpio_num_t pin)
+{
+    gpio_reset_pin(pin);
+    gpio_sleep_sel_dis(pin);
+    gpio_set_direction(pin, GPIO_MODE_INPUT_OUTPUT);
+    gpio_pullup_dis(pin);
+    gpio_pulldown_dis(pin);
+    gpio_set_drive_capability(pin, GPIO_DRIVE_CAP_3);
+    esp_rom_gpio_connect_out_signal(pin, U1TXD_OUT_IDX, false, false);
+    gpio_input_enable(pin);
 }
 
 esp_err_t dmx_engine_init(void)
@@ -87,12 +102,20 @@ esp_err_t dmx_engine_init(void)
         .flow_ctrl  = UART_HW_FLOWCTRL_DISABLE,
         .source_clk = UART_SCLK_DEFAULT,
     };
+    ESP_RETURN_ON_ERROR(uart_driver_install(DMX_UART_NUM, 256, 0, 0, NULL, 0),
+                        TAG, "uart_driver_install failed");
     ESP_RETURN_ON_ERROR(uart_param_config(DMX_UART_NUM, &uart_cfg), TAG, "uart_param_config failed");
     ESP_RETURN_ON_ERROR(uart_set_pin(DMX_UART_NUM, DMX_TX_PIN, UART_PIN_NO_CHANGE,
                                      UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE),
                         TAG, "uart_set_pin failed");
-    ESP_RETURN_ON_ERROR(uart_driver_install(DMX_UART_NUM, 256, 1024, 0, NULL, 0),
-                        TAG, "uart_driver_install failed");
+
+    configure_dmx_tx_pin(DMX_TX_PIN);
+
+    uint32_t baud = 0;
+    uart_get_baudrate(DMX_UART_NUM, &baud);
+    ESP_LOGI(TAG, "UART1 init on GPIO%d: baud=%lu, func_out_sel=0x%08lx",
+             (int)DMX_TX_PIN, (unsigned long)baud,
+             (unsigned long)GPIO.func_out_sel_cfg[DMX_TX_PIN].val);
 
     BaseType_t ok = xTaskCreatePinnedToCore(dmx_out_task, "TaskDmxOut", 4096,
                                             NULL, 5, &s_dmx_task, 0);

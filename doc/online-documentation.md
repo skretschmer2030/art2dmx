@@ -99,12 +99,22 @@ Uses SPI pins (can also be repurposed if no MicroSD card is inserted):
 
 ---
 
-## 4. Recommended Wiring for DMX512 (`art2dmx`)
+## 4. Verified Wiring for DMX512 (`art2dmx`)
 
-Because the ESP32-S3 hardware UARTs (`UART1` / `UART2`) can be mapped to any GPIO via the GPIO matrix, the **8-pin rear header** provides everything needed to wire an external **RS-485 transceiver** (e.g., `MAX485`, `MAX3485`, or isolated `ADM2483`) for DMX512 output:
+### A. Waveshare `TTL TO RS485 (C)` (Galvanic-Isolated Auto-Direction Module)
+The Waveshare `TTL TO RS485 (C)` has 4 TTL pins (`VCC`, `GND`, `TXD`, `RXD`) and 3 isolated RS-485 pins (`A+`, `B-`, `PE`) with automatic hardware direction control (no `DE`/`RE` pin required) and 3 onboard status LEDs (`PWR`, `T`, `R`):
 
+- **Pin 1 (`5V`, Row 4 right)** → Waveshare `VCC` (`3.3V–5V` input)
+- **Pin 2 or 3 (`GND`, Row 1 left/right)** → Waveshare `GND`
+- **Pin 6 (`L1` / `GPIO 40`, Row 2 left)** → Waveshare `TXD` (`UART1 TX` active-LOW input; green `T` LED lights continuously during 40 Hz DMX transmission)
+- **Waveshare `RXD`** → Leave unconnected (DMX512 output only)
+- **Waveshare `A+`** → DMX XLR Pin 3 (`Data +`)
+- **Waveshare `B-`** → DMX XLR Pin 2 (`Data -`)
+- **Waveshare `PE`** → DMX XLR Pin 1 (`Shield / Signal Common`)
+
+### B. Standard 3-Wire RS-485 Transceiver (`MAX485` / `MAX3485` / `ADM2483`)
 - **Pin 1 (`5V`)** → Transceiver `VCC` (for 5V MAX485 modules)
 - **Pin 2 (`GND`)** → Transceiver `GND` & DMX Pin 1 (Shield/Common)
 - **Pin 6 (`L1` / `GPIO 40`)** → `UART1 TX` (`DI` on MAX485)
-- **Pin 7 (`L2` / `GPIO 2`)** → `UART1 RTS / DE+RE` (`DE` + `/RE` direction control on MAX485)
-- **Pin 8 (`L3` / `GPIO 1`)** → `UART1 RX` (`RO` on MAX485, optional if RDM / DMX input is needed)
+- **Pin 7 (`L2` / `GPIO 2`)** → `DE` + `/RE` (driven permanently HIGH for transmit mode)
+- **Pin 8 (`L3` / `GPIO 1`)** → Free GPIO (available for a 2nd DMX universe on `UART2` or RDM `RO` input)

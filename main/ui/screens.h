@@ -95,6 +95,7 @@ typedef struct _objects_t {
     lv_obj_t *general_tab;
     lv_obj_t *setup_general_dot2_ip;
     lv_obj_t *setup_general_dot2_ip_btn;
+    lv_obj_t *setup_general_qr;
     lv_obj_t *wifi_tab;
     lv_obj_t *setup_wifi_ssid_container;
     lv_obj_t *setup_wifi_ssid_drop_down;

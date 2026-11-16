@@ -4,10 +4,18 @@
 - **Board:** Guition `ESP32-4848S040` (4.0" 480×480 square IPS ST7701S RGB565 display + Goodix GT911 capacitive touch), **without** the rear AC relay shell (*ohne Bodenschale*).
 - **MCU:** `ESP32-S3-WROOM-1-N16R8` (240 MHz Dual-Core, 16 MB Quad SPI Flash, 8 MB Octal PSRAM @ 80 MHz with XIP enabled).
 - **Serial Port:** `/dev/ttyUSB0` (`GPIO 43` TX, `GPIO 44` RX via CH340C). Keep `UART0` reserved for flashing/logging.
-- **DMX512 Output (`UART_NUM_1` on 8-Pin Rear Header):**
-  - `Pin 6 = GPIO 40` (`L1` / Relay 1): `DMX_TX_PIN` (`UART_NUM_1` TX → MAX485 `DI`).
-  - `Pin 7 = GPIO 2` (`L2` / Relay 2): `DMX_DE_PIN` (driven permanently HIGH for transmit mode → MAX485 `DE` + `/RE`).
-  - `Pin 1 = +5V`, `Pin 2 = GND`.
+- **DMX512 Output (`UART_NUM_1` on 8-Pin Rear Header `H1`):**
+  - `Pin 6 = GPIO 40` (`L1` / Relay 1, Row 2 left): `DMX_TX_PIN` (`UART_NUM_1` TX → RS-485 `TXD` / `DI`).
+  - `Pin 7 = GPIO 2` (`L2` / Relay 2, Row 3 left): `DMX_DE_PIN` (driven permanently HIGH for transmit mode on 3-wire transceivers like MAX485 `DE` + `/RE`; unused on auto-direction modules).
+  - `Pin 8 = GPIO 1` (`L3` / Relay 3, Row 4 left): Free GPIO (available for a 2nd DMX universe on `UART_NUM_2` or RDM RX).
+  - `Pin 1 = +5V` (Row 4 right), `Pin 2 & 3 = GND` (Row 1 left & right).
+  - **0-Ohm Jumpers (`R25`–`R27` vs. `R21`–`R23`):** Confirmed on the user's PCB that **`R25`, `R26`, `R27` are populated** from the factory (routing `GPIO 40`, `GPIO 2`, `GPIO 1` to `L1`, `L2`, `L3` on the rear 2×4 header), while `R21`–`R23` (NS4168 I2S audio amp) are unpopulated.
+  - **External RS-485 Transceiver:** User uses a **Waveshare `TTL TO RS485 (C)`** galvanic-isolated converter (`VCC`, `GND`, `TXD`, `RXD` → `A+`, `B-`, `PE`) with automatic direction control (`DE` pin not required) and active-LOW `T` (Transmit) LED. When powered from `+5V`, its `TXD` input floats at `~4.8 V` (internal pull-up through the `T` LED/isolator), so the ESP32-S3 TX pin must be configured with `GPIO_DRIVE_CAP_3` (40 mA sink) and `esp_rom_gpio_connect_out_signal(DMX_TX_PIN, U1TXD_OUT_IDX, false, false)` (`oen_sel = 0`).
+  - **ESP32-S3 UART1 & DMX Break Implementation Rules (`main/dmx_engine.c`):**
+    1. Call `uart_driver_install(DMX_UART_NUM, 256, 0, 0, NULL, 0)` **before** `uart_param_config()` and `uart_set_pin()`, with `tx_buffer_size = 0` so `uart_write_bytes()` writes the 513-byte DMX frame directly to the hardware FIFO (a `1024`-byte `NOSPLIT` software ring buffer cannot fit two 513-byte frames + headers).
+    2. Route `U1TXD_OUT_IDX` explicitly via `esp_rom_gpio_connect_out_signal(pin, U1TXD_OUT_IDX, false, false)` after `gpio_reset_pin()` and `gpio_sleep_sel_dis()` (ESP-IDF `sleep_gpio` enables `SLP_SEL` by default on unused pins).
+    3. Generate the 100 µs DMX Break and 12 µs MAB via direct GPIO matrix inversion (`GPIO.func_out_sel_cfg[DMX_TX_PIN].inv_sel = 1` for Break, `0` for MAB) rather than `uart_set_line_inverse()`.
+    4. Never shift `1UL << pin` into 32-bit `GPIO.enable_w1ts` for `pin >= 32` (`GPIO 32..48` live in `GPIO.enable1_w1ts` at bit `pin - 32`).
 - **Display & Touch Pins:**
   - 3-wire 9-bit SPI (ST7701S init): `CS = GPIO 39`, `SCK = GPIO 48`, `SDA = GPIO 47` (shared after init with RGB `B2`/`B3`).
   - 16-bit RGB565 parallel bus: `PCLK = 21` (12 MHz), `VSYNC = 17`, `HSYNC = 16`, `DE = 18`, `B0..B4 = 4, 5, 6, 7, 15`, `G0..G5 = 8, 20, 3, 46, 9, 10`, `R0..R4 = 11, 12, 13, 14, 0`.
@@ -29,19 +37,19 @@
 
 ## 3. Container vs. WSL File Ownership (`EPERM` Prevention)
 - The container tools (`write_file`, `edit_file`) create files as `root:root`, while the user runs EEZ Studio on the host/WSL as user `simon` (which maps to the UID/GID of `/workspaces/art2dmx/CMakeLists.txt`).
-- **Rule:** After creating or modifying any files in `/workspaces/art2dmx/main`, `/workspaces/art2dmx/eez`, or `/workspaces/art2dmx/doc`, ALWAYS restore ownership to match `/workspaces/art2dmx/CMakeLists.txt`:
+- **Rule:** After creating or modifying any files in `/workspaces/art2dmx/main`, `/workspaces/art2dmx/eez`, or `/workspaces/art2dmx/doc`, ALWAYS restore ownership to match `/workspaces/art2dmx/CMakeLists.txt` (requires `BypassSandbox: true` due to user-namespace mapping in the sandbox):
   ```bash
-  chown -R --reference=/workspaces/art2dmx/CMakeLists.txt /workspaces/art2dmx/main /workspaces/art2dmx/eez
+  chown -R --reference=/workspaces/art2dmx/CMakeLists.txt /workspaces/art2dmx/main /workspaces/art2dmx/eez /workspaces/art2dmx/doc
   ```
 
 ## 4. Build, Flash & ESP-IDF Environment
-- **ESP-IDF Version:** `v6.2.0` (`/opt/esp/entrypoint.sh idf.py ...`), with managed component `lvgl/lvgl` `9.6.0`.
+- **ESP-IDF Version:** `v6.2.0` / `v6.3` (`/opt/esp/entrypoint.sh idf.py ...`), with managed component `lvgl/lvgl` `9.6.0` (`CONFIG_LV_USE_QRCODE=y` enabled in `sdkconfig.defaults`).
 - `/opt/esp` is outside the standard sandbox mount, so running `/opt/esp/entrypoint.sh idf.py build` or `/opt/esp/entrypoint.sh idf.py -p /dev/ttyUSB0 flash` requires `BypassSandbox: true`.
 - **ESP-IDF v6.2 RGB LCD API:** `esp_lcd_rgb_panel_config_t` uses `.in_color_format = LCD_COLOR_FMT_RGB565`, `.out_color_format = LCD_COLOR_FMT_RGB565`, and `.dma_burst_size = 64`.
 
 ## 5. Architecture & Real-Time Directives
 - Specification:@[doc/dmx_smart_panel_specification.md](file:///workspaces/art2dmx/doc/dmx_smart_panel_specification.md) and hardware notes:@[doc/online-documentation.md](file:///workspaces/art2dmx/doc/online-documentation.md).
 - **Strict Multi-Core Pinning:**
-  - **Core 0 (Real-Time):** `TaskDmxOut` (Priority 5, 40 Hz DMX512 generator with 100 µs Break via `uart_set_line_inverse` and 12 µs MAB) and `TaskArtNet` (Priority 4, UDP port 6454 receiver + 1500 ms dot2 heartbeat watchdog). Zero dynamic heap allocation inside `TaskDmxOut` or `TaskArtNet`.
+  - **Core 0 (Real-Time):** `TaskDmxOut` (Priority 5, 40 Hz DMX512 generator with 100 µs Break via `GPIO.func_out_sel_cfg[DMX_TX_PIN].inv_sel` and 12 µs MAB) and `TaskArtNet` (Priority 4, sACN E1.31 UDP port 5568 receiver + 1500 ms dot2 heartbeat watchdog). Zero dynamic heap allocation inside `TaskDmxOut` or `TaskArtNet`.
   - **Core 1 (UI & Flash Storage):** `lvgl_port_task` (Priority 3, LVGL rendering with `display_lvgl_lock()` / `display_lvgl_unlock()`) and `TaskStorage` (Priority 1, async NVS + SPIFFS persistence so flash erase cycles never stall Core 0 or the RGB DMA bounce buffer).
 - **Selective Channel Bitmask:** `mask[ch / 8] & (1 << (ch % 8))` (64-byte bitmask for 512 channels inside the 576-byte `dmx_preset_file_t`).
