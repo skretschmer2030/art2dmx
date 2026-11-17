@@ -22,6 +22,7 @@ typedef struct _objects_t {
     lv_obj_t *obj0;
     lv_obj_t *obj0__home_btn;
     lv_obj_t *obj0__setup_btn;
+    lv_obj_t *obj0__status_btn;
     lv_obj_t *obj0__status_led;
     lv_obj_t *obj0__status_label;
     lv_obj_t *obj0__black_btn;
@@ -88,6 +89,7 @@ typedef struct _objects_t {
     lv_obj_t *obj13;
     lv_obj_t *obj13__home_btn;
     lv_obj_t *obj13__setup_btn;
+    lv_obj_t *obj13__status_btn;
     lv_obj_t *obj13__status_led;
     lv_obj_t *obj13__status_label;
     lv_obj_t *obj13__black_btn;

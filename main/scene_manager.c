@@ -303,6 +303,37 @@ void scene_manager_set_blackout(bool enabled)
     esp_event_post(SCENE_EVENTS, SCENE_EVENT_STATE_CHANGED, NULL, 0, 0);
 }
 
+void scene_manager_toggle_source_mode(void)
+{
+    artnet_status_t st;
+    artnet_get_status(&st);
+
+    bool changed = false;
+    scene_source_mode_t new_mode;
+
+    taskENTER_CRITICAL(&s_mux);
+    if (s_state.source_mode == SCENE_SOURCE_LIVE_SACN) {
+        s_state.source_mode = SCENE_SOURCE_STANDALONE;
+        new_mode = SCENE_SOURCE_STANDALONE;
+        changed = true;
+    } else if (st.online) {
+        s_state.source_mode = SCENE_SOURCE_LIVE_SACN;
+        s_fader.is_fading = false;
+        s_state.is_fading = false;
+        new_mode = SCENE_SOURCE_LIVE_SACN;
+        changed = true;
+    } else {
+        new_mode = s_state.source_mode;
+    }
+    taskEXIT_CRITICAL(&s_mux);
+
+    if (changed) {
+        ESP_LOGI(TAG, "Manual mode toggle -> %s",
+                 (new_mode == SCENE_SOURCE_LIVE_SACN) ? "LIVE_SACN" : "STANDALONE");
+        esp_event_post(SCENE_EVENTS, SCENE_EVENT_STATE_CHANGED, NULL, 0, 0);
+    }
+}
+
 void scene_manager_get_state(scene_manager_state_t *out_state)
 {
     if (out_state == NULL) {

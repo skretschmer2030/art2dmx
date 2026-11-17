@@ -63,6 +63,12 @@ esp_err_t scene_manager_save_staged(uint8_t slot_index,
 void scene_manager_set_blackout(bool enabled);
 
 /**
+ * @brief Toggle between SCENE_SOURCE_LIVE_SACN (pass-through) and SCENE_SOURCE_STANDALONE
+ *        (forced local sending). If sACN is currently offline, remains in SCENE_SOURCE_STANDALONE.
+ */
+void scene_manager_toggle_source_mode(void);
+
+/**
  * @brief Thread-safe getter for current scene_manager state.
  */
 void scene_manager_get_state(scene_manager_state_t *out_state);

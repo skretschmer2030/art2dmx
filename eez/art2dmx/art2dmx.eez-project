@@ -249,6 +249,15 @@
       "componentGroups": [],
       "userProperties": [],
       "name": "sceneStoreNameKeyboardHide"
+    },
+    {
+      "objID": "a18c4e92-5b31-4d8a-9c12-7e6f5a4b3c2d",
+      "components": [],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "StatusBtnClicked"
     }
   ],
   "userPages": [
@@ -5067,29 +5076,126 @@
           "groupIndex": 0
         },
         {
-          "objID": "0ec4ab1c-37c2-47f7-eaab-680de79dd109",
-          "type": "LVGLLedWidget",
-          "left": 92,
-          "top": 12,
-          "width": 14,
-          "height": 14,
+          "objID": "d84a91bc-3e12-4c77-8a11-94b02f17c552",
+          "type": "LVGLButtonWidget",
+          "left": 86,
+          "top": 0,
+          "width": 225,
+          "height": 40,
           "customInputs": [],
           "customOutputs": [],
           "style": {
-            "objID": "988a5683-3068-4267-ed82-15ed04b3c8fb",
-            "useStyle": "default",
+            "objID": "e91b23cd-4f23-4d88-9b22-05c13a28d663",
+            "useStyle": "scene_tile",
             "conditionalStyles": [],
             "childStyles": []
           },
           "timeline": [],
-          "eventHandlers": [],
-          "identifier": "StatusLed",
+          "eventHandlers": [
+            {
+              "objID": "f02c34de-5a34-4e99-ac33-16d24b39e774",
+              "eventName": "CLICKED",
+              "handlerType": "action",
+              "action": "StatusBtnClicked",
+              "userData": 0
+            }
+          ],
+          "identifier": "StatusBtn",
           "leftUnit": "px",
           "topUnit": "px",
           "widthUnit": "px",
           "heightUnit": "px",
-          "children": [],
-          "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+          "children": [
+            {
+              "objID": "0ec4ab1c-37c2-47f7-eaab-680de79dd109",
+              "type": "LVGLLedWidget",
+              "left": 12,
+              "top": 13,
+              "width": 14,
+              "height": 14,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "988a5683-3068-4267-ed82-15ed04b3c8fb",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "StatusLed",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "px",
+              "children": [],
+              "widgetFlags": "GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlag": false,
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "ddf54908-2ebf-4c57-e3bc-46481db01231"
+              },
+              "group": "",
+              "groupIndex": 0,
+              "color": "#6D6D6D",
+              "colorType": "literal",
+              "brightness": 255,
+              "brightnessType": "literal"
+            },
+            {
+              "objID": "9c2a1d03-481a-49d1-ba49-3290dec7233a",
+              "type": "LVGLLabelWidget",
+              "left": 34,
+              "top": 11,
+              "width": 181,
+              "height": 16,
+              "customInputs": [],
+              "customOutputs": [],
+              "style": {
+                "objID": "60985b30-2ac1-4406-89ea-2d64639c6a7e",
+                "useStyle": "default",
+                "conditionalStyles": [],
+                "childStyles": []
+              },
+              "timeline": [],
+              "eventHandlers": [],
+              "identifier": "StatusLabel",
+              "leftUnit": "px",
+              "topUnit": "px",
+              "widthUnit": "px",
+              "heightUnit": "content",
+              "children": [],
+              "widgetFlags": "GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+              "hiddenFlagType": "literal",
+              "clickableFlagType": "literal",
+              "flagScrollbarMode": "",
+              "flagScrollDirection": "",
+              "scrollSnapX": "",
+              "scrollSnapY": "",
+              "checkedStateType": "literal",
+              "disabledStateType": "literal",
+              "states": "",
+              "localStyles": {
+                "objID": "a85b67da-c601-4c01-ae67-1c3dd2ce5805"
+              },
+              "group": "",
+              "groupIndex": 0,
+              "text": "Status",
+              "textType": "literal",
+              "longMode": "SCROLL_CIRCULAR",
+              "recolor": false,
+              "useStaticText": true
+            }
+          ],
+          "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_ON_FOCUS|SCROLL_WITH_ARROW|SNAPPABLE",
           "hiddenFlagType": "literal",
           "clickableFlag": true,
           "clickableFlagType": "literal",
@@ -5100,59 +5206,30 @@
           "checkedStateType": "literal",
           "disabledStateType": "literal",
           "states": "",
+          "useStyle": "scene_tile",
           "localStyles": {
-            "objID": "ddf54908-2ebf-4c57-e3bc-46481db01231"
+            "objID": "c4887a11-39e2-4b10-9a71-52df81920abc",
+            "definition": {
+              "MAIN": {
+                "DEFAULT": {
+                  "radius": 8,
+                  "pad_top": 0,
+                  "pad_bottom": 0,
+                  "pad_left": 0,
+                  "pad_right": 0
+                },
+                "CHECKED": {
+                  "bg_color": "#ec4887",
+                  "bg_grad_color": "#b82d65",
+                  "bg_grad_dir": "VER",
+                  "border_color": "#ff9ec4",
+                  "border_width": 1
+                }
+              }
+            }
           },
           "group": "",
-          "groupIndex": 0,
-          "color": "#6D6D6D",
-          "colorType": "literal",
-          "brightness": 255,
-          "brightnessType": "literal"
-        },
-        {
-          "objID": "9c2a1d03-481a-49d1-ba49-3290dec7233a",
-          "type": "LVGLLabelWidget",
-          "left": 116,
-          "top": 11,
-          "width": 193,
-          "height": 16,
-          "customInputs": [],
-          "customOutputs": [],
-          "style": {
-            "objID": "60985b30-2ac1-4406-89ea-2d64639c6a7e",
-            "useStyle": "default",
-            "conditionalStyles": [],
-            "childStyles": []
-          },
-          "timeline": [],
-          "eventHandlers": [],
-          "identifier": "StatusLabel",
-          "leftUnit": "px",
-          "topUnit": "px",
-          "widthUnit": "px",
-          "heightUnit": "content",
-          "children": [],
-          "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
-          "hiddenFlagType": "literal",
-          "clickableFlagType": "literal",
-          "flagScrollbarMode": "",
-          "flagScrollDirection": "",
-          "scrollSnapX": "",
-          "scrollSnapY": "",
-          "checkedStateType": "literal",
-          "disabledStateType": "literal",
-          "states": "",
-          "localStyles": {
-            "objID": "a85b67da-c601-4c01-ae67-1c3dd2ce5805"
-          },
-          "group": "",
-          "groupIndex": 0,
-          "text": "Status",
-          "textType": "literal",
-          "longMode": "SCROLL_CIRCULAR",
-          "recolor": false,
-          "useStaticText": true
+          "groupIndex": 0
         },
         {
           "objID": "433764be-55f2-49c1-e5bf-a48df93ce6c9",

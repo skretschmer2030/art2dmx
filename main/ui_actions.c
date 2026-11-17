@@ -199,6 +199,12 @@ void action_blackout_clicked(lv_event_t *e) {
     scene_manager_set_blackout(blackout);
 }
 
+void action_status_btn_clicked(lv_event_t *e) {
+    (void)e;
+    scene_manager_toggle_source_mode();
+    ui_custom_update_scene_buttons();
+}
+
 void action_scene_store_name_keyboard_show(lv_event_t *e) {
     (void)e;
     ui_custom_show_main_keyboard(true);
