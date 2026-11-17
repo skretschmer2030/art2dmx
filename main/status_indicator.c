@@ -28,15 +28,15 @@ static void apply_to_top_bars(bool online, bool sending_local, bool led_on, bool
 {
     lv_obj_t *const btns[2] = {
         objects.obj0__status_btn,
-        objects.obj13__status_btn,
+        objects.obj17__status_btn,
     };
     lv_obj_t *const leds[2] = {
         objects.obj0__status_led,
-        objects.obj13__status_led,
+        objects.obj17__status_led,
     };
     lv_obj_t *const labels[2] = {
         objects.obj0__status_label,
-        objects.obj13__status_label,
+        objects.obj17__status_label,
     };
 
     if (update_mode_and_text) {

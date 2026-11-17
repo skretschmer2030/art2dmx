@@ -293,6 +293,36 @@ esp_err_t scene_manager_save_staged(uint8_t slot_index,
     return err;
 }
 
+esp_err_t scene_manager_delete_slot(uint8_t slot_index)
+{
+    if (slot_index >= STORAGE_MAX_SCENES) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    dmx_preset_file_t old_preset;
+    bool had_preset = (storage_load_preset(slot_index, &old_preset) == ESP_OK);
+
+    taskENTER_CRITICAL(&s_mux);
+    if ((s_state.active_slots_mask & (1U << slot_index)) != 0) {
+        s_state.active_slots_mask &= (uint16_t)~(1U << slot_index);
+        if (had_preset) {
+            for (int ch = 0; ch < DMX_UNIVERSE_SIZE; ch++) {
+                if (old_preset.channel_mask[ch / 8] & (1U << (ch % 8))) {
+                    s_output_buf[ch] = 0;
+                }
+            }
+        }
+    }
+    taskEXIT_CRITICAL(&s_mux);
+
+    esp_err_t err = storage_delete_preset_async(slot_index);
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "Deleted slot #%u (reset to empty)", (unsigned)(slot_index + 1));
+        esp_event_post(SCENE_EVENTS, SCENE_EVENT_STATE_CHANGED, NULL, 0, 0);
+    }
+    return err;
+}
+
 void scene_manager_set_blackout(bool enabled)
 {
     taskENTER_CRITICAL(&s_mux);

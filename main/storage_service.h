@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define STORAGE_MAX_SCENES          12
+#define STORAGE_MAX_SCENES          16
 #define STORAGE_MAX_GROUPS          5
 #define STORAGE_MAX_RANGES          4
 #define STORAGE_MAX_SINGLE_CHS      4
@@ -113,6 +113,11 @@ esp_err_t storage_load_preset(uint8_t slot_index, dmx_preset_file_t *out_preset)
 esp_err_t storage_save_preset_async(uint8_t slot_index,
                                     const dmx_preset_file_t *preset,
                                     const scene_meta_t *meta);
+
+/**
+ * @brief Clear/delete a preset slot back to its uninitialized empty state and persist asynchronously.
+ */
+esp_err_t storage_delete_preset_async(uint8_t slot_index);
 
 /**
  * @brief Rename a preset slot and persist metadata asynchronously.

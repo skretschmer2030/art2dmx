@@ -58,7 +58,7 @@ static void init_defaults_in_ram(void)
     s_device_cfg.wifi_enabled            = true;
     s_device_cfg.wifi_mode               = 0;
 
-    // Default 12 preset slots
+    // Default 16 preset slots
     const scene_meta_t default_scenes[STORAGE_MAX_SCENES] = {
         { .id = 1,  .name = "Warmweiss Buehne", .fade_ms = 2000, .color_hex = 0xFFB300, .is_empty = false },
         { .id = 2,  .name = "Party Rot",        .fade_ms = 0,    .color_hex = 0xF43F5E, .is_empty = false },
@@ -72,6 +72,10 @@ static void init_defaults_in_ram(void)
         { .id = 10, .name = "Slot 10",          .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
         { .id = 11, .name = "Slot 11",          .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
         { .id = 12, .name = "Slot 12",          .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 13, .name = "Slot 13",          .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 14, .name = "Slot 14",          .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 15, .name = "Slot 15",          .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
+        { .id = 16, .name = "Slot 16",          .fade_ms = 1000, .color_hex = 0x64748B, .is_empty = true  },
     };
     memcpy(s_scene_meta, default_scenes, sizeof(default_scenes));
 
@@ -193,10 +197,16 @@ static void load_all_from_nvs(void)
     }
 
     if (nvs_open(NVS_NS_SCENES, NVS_READONLY, &h) == ESP_OK) {
-        size_t meta_len = sizeof(s_scene_meta);
-        if (nvs_get_blob(h, "meta_all", s_scene_meta, &meta_len) == ESP_OK &&
-            meta_len == sizeof(s_scene_meta)) {
-            ESP_LOGI(TAG, "Loaded %d scene metadata entries from NVS", STORAGE_MAX_SCENES);
+        size_t meta_len = 0;
+        if (nvs_get_blob(h, "meta_all", NULL, &meta_len) == ESP_OK &&
+            meta_len > 0 && meta_len <= sizeof(s_scene_meta) &&
+            (meta_len % sizeof(scene_meta_t)) == 0 &&
+            nvs_get_blob(h, "meta_all", s_scene_meta, &meta_len) == ESP_OK) {
+            ESP_LOGI(TAG, "Loaded %u scene metadata entries from NVS",
+                     (unsigned)(meta_len / sizeof(scene_meta_t)));
+            if (meta_len < sizeof(s_scene_meta)) {
+                write_scene_meta_to_nvs_and_spiffs(s_scene_meta);
+            }
         } else {
             write_scene_meta_to_nvs_and_spiffs(s_scene_meta);
         }
@@ -400,6 +410,29 @@ esp_err_t storage_save_preset_async(uint8_t slot_index,
         s_scene_meta[slot_index] = *meta;
     }
     s_scene_meta[slot_index].is_empty = false;
+    xSemaphoreGive(s_cache_mutex);
+
+    storage_job_t job = {
+        .type = STORAGE_JOB_SAVE_PRESET_BLOB,
+        .slot_index = slot_index,
+    };
+    return (xQueueSend(s_storage_queue, &job, 0) == pdTRUE) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+esp_err_t storage_delete_preset_async(uint8_t slot_index)
+{
+    if (slot_index >= STORAGE_MAX_SCENES) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    memset(&s_presets[slot_index], 0, sizeof(dmx_preset_file_t));
+    s_scene_meta[slot_index].id = (uint8_t)(slot_index + 1);
+    snprintf(s_scene_meta[slot_index].name, sizeof(s_scene_meta[slot_index].name),
+             "Slot %u", (unsigned)(slot_index + 1));
+    s_scene_meta[slot_index].fade_ms = 1000;
+    s_scene_meta[slot_index].color_hex = 0x64748B;
+    s_scene_meta[slot_index].is_empty = true;
     xSemaphoreGive(s_cache_mutex);
 
     storage_job_t job = {

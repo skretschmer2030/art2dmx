@@ -109,8 +109,8 @@ void create_screen_main() {
                 {
                     lv_obj_t *obj = lv_obj_create(parent_obj);
                     objects.obj5 = obj;
-                    lv_obj_set_pos(obj, -2, 122);
-                    lv_obj_set_size(obj, 100, 120);
+                    lv_obj_set_pos(obj, -2, 123);
+                    lv_obj_set_size(obj, 100, 76);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -123,8 +123,8 @@ void create_screen_main() {
                 {
                     lv_obj_t *obj = lv_obj_create(parent_obj);
                     objects.obj6 = obj;
-                    lv_obj_set_pos(obj, 110, 122);
-                    lv_obj_set_size(obj, 100, 120);
+                    lv_obj_set_pos(obj, 110, 123);
+                    lv_obj_set_size(obj, 100, 76);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -137,8 +137,8 @@ void create_screen_main() {
                 {
                     lv_obj_t *obj = lv_obj_create(parent_obj);
                     objects.obj7 = obj;
-                    lv_obj_set_pos(obj, 223, 122);
-                    lv_obj_set_size(obj, 100, 120);
+                    lv_obj_set_pos(obj, 223, 123);
+                    lv_obj_set_size(obj, 100, 76);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -151,8 +151,8 @@ void create_screen_main() {
                 {
                     lv_obj_t *obj = lv_obj_create(parent_obj);
                     objects.obj8 = obj;
-                    lv_obj_set_pos(obj, 335, 122);
-                    lv_obj_set_size(obj, 100, 120);
+                    lv_obj_set_pos(obj, 335, 123);
+                    lv_obj_set_size(obj, 100, 76);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -165,8 +165,8 @@ void create_screen_main() {
                 {
                     lv_obj_t *obj = lv_obj_create(parent_obj);
                     objects.obj9 = obj;
-                    lv_obj_set_pos(obj, -2, 253);
-                    lv_obj_set_size(obj, 100, 120);
+                    lv_obj_set_pos(obj, -2, 210);
+                    lv_obj_set_size(obj, 100, 76);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -179,8 +179,8 @@ void create_screen_main() {
                 {
                     lv_obj_t *obj = lv_obj_create(parent_obj);
                     objects.obj10 = obj;
-                    lv_obj_set_pos(obj, 110, 253);
-                    lv_obj_set_size(obj, 100, 120);
+                    lv_obj_set_pos(obj, 110, 210);
+                    lv_obj_set_size(obj, 100, 76);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -193,8 +193,8 @@ void create_screen_main() {
                 {
                     lv_obj_t *obj = lv_obj_create(parent_obj);
                     objects.obj11 = obj;
-                    lv_obj_set_pos(obj, 223, 253);
-                    lv_obj_set_size(obj, 100, 120);
+                    lv_obj_set_pos(obj, 223, 210);
+                    lv_obj_set_size(obj, 100, 76);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -207,8 +207,8 @@ void create_screen_main() {
                 {
                     lv_obj_t *obj = lv_obj_create(parent_obj);
                     objects.obj12 = obj;
-                    lv_obj_set_pos(obj, 335, 253);
-                    lv_obj_set_size(obj, 100, 120);
+                    lv_obj_set_pos(obj, 335, 210);
+                    lv_obj_set_size(obj, 100, 76);
                     lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -216,6 +216,62 @@ void create_screen_main() {
                     lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                     create_user_widget_scene_button(obj, 43);
+                    lv_obj_add_flag(obj, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+                }
+                {
+                    lv_obj_t *obj = lv_obj_create(parent_obj);
+                    objects.obj13 = obj;
+                    lv_obj_set_pos(obj, -2, 297);
+                    lv_obj_set_size(obj, 100, 76);
+                    lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    create_user_widget_scene_button(obj, 46);
+                    lv_obj_add_flag(obj, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+                }
+                {
+                    lv_obj_t *obj = lv_obj_create(parent_obj);
+                    objects.obj14 = obj;
+                    lv_obj_set_pos(obj, 110, 297);
+                    lv_obj_set_size(obj, 100, 76);
+                    lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    create_user_widget_scene_button(obj, 49);
+                    lv_obj_add_flag(obj, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+                }
+                {
+                    lv_obj_t *obj = lv_obj_create(parent_obj);
+                    objects.obj15 = obj;
+                    lv_obj_set_pos(obj, 223, 297);
+                    lv_obj_set_size(obj, 100, 76);
+                    lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    create_user_widget_scene_button(obj, 52);
+                    lv_obj_add_flag(obj, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+                }
+                {
+                    lv_obj_t *obj = lv_obj_create(parent_obj);
+                    objects.obj16 = obj;
+                    lv_obj_set_pos(obj, 335, 297);
+                    lv_obj_set_size(obj, 100, 76);
+                    lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    create_user_widget_scene_button(obj, 55);
                     lv_obj_add_flag(obj, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
                 }
             }
@@ -488,11 +544,30 @@ void create_screen_main() {
                             {
                                 lv_obj_t *parent_obj = obj;
                                 {
+                                    // SceneStoreDeleteBtn
+                                    lv_obj_t *obj = lv_button_create(parent_obj);
+                                    objects.scene_store_delete_btn = obj;
+                                    lv_obj_set_pos(obj, 0, 0);
+                                    lv_obj_set_size(obj, LV_PCT(32), 44);
+                                    lv_obj_add_event_cb(obj, action_scene_store_delete_btn, LV_EVENT_PRESSED, (void *)0);
+                                    add_style_nav_button(obj);
+                                    {
+                                        lv_obj_t *parent_obj = obj;
+                                        {
+                                            lv_obj_t *obj = lv_label_create(parent_obj);
+                                            lv_obj_set_pos(obj, 0, 0);
+                                            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                                            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                                            lv_label_set_text_static(obj, "Delete");
+                                        }
+                                    }
+                                }
+                                {
                                     // SceneStoreCancelBtn
                                     lv_obj_t *obj = lv_button_create(parent_obj);
                                     objects.scene_store_cancel_btn = obj;
                                     lv_obj_set_pos(obj, 0, 0);
-                                    lv_obj_set_size(obj, LV_PCT(48), 44);
+                                    lv_obj_set_size(obj, LV_PCT(32), 44);
                                     add_style_nav_button(obj);
                                     {
                                         lv_obj_t *parent_obj = obj;
@@ -510,7 +585,7 @@ void create_screen_main() {
                                     lv_obj_t *obj = lv_button_create(parent_obj);
                                     objects.scene_store_save_btn = obj;
                                     lv_obj_set_pos(obj, 0, 0);
-                                    lv_obj_set_size(obj, LV_PCT(48), 44);
+                                    lv_obj_set_size(obj, LV_PCT(32), 44);
                                     add_style_nav_button(obj);
                                     {
                                         lv_obj_t *parent_obj = obj;
@@ -558,6 +633,10 @@ void tick_screen_main() {
     tick_user_widget_scene_button(37);
     tick_user_widget_scene_button(40);
     tick_user_widget_scene_button(43);
+    tick_user_widget_scene_button(46);
+    tick_user_widget_scene_button(49);
+    tick_user_widget_scene_button(52);
+    tick_user_widget_scene_button(55);
 }
 
 void create_screen_settings() {
@@ -569,7 +648,7 @@ void create_screen_settings() {
         lv_obj_t *parent_obj = obj;
         {
             lv_obj_t *obj = lv_obj_create(parent_obj);
-            objects.obj13 = obj;
+            objects.obj17 = obj;
             lv_obj_set_pos(obj, 0, 5);
             lv_obj_set_size(obj, 480, 40);
             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -578,7 +657,7 @@ void create_screen_settings() {
             lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            create_user_widget_top(obj, 70);
+            create_user_widget_top(obj, 83);
         }
         {
             // SetupTabView
@@ -1131,7 +1210,7 @@ void create_screen_settings() {
 }
 
 void tick_screen_settings() {
-    tick_user_widget_top(70);
+    tick_user_widget_top(83);
 }
 
 void create_user_widget_top(lv_obj_t *parent_obj, int startWidgetIndex) {
@@ -1260,7 +1339,7 @@ void create_user_widget_scene_button(lv_obj_t *parent_obj, int startWidgetIndex)
             lv_obj_t *obj = lv_button_create(parent_obj);
             ((lv_obj_t **)&objects)[startWidgetIndex + 0] = obj;
             lv_obj_set_pos(obj, 0, 0);
-            lv_obj_set_size(obj, 100, 120);
+            lv_obj_set_size(obj, LV_PCT(100), LV_PCT(100));
             lv_obj_add_event_cb(obj, action_scene_button_short_clicked, LV_EVENT_SHORT_CLICKED, (void *)0);
             lv_obj_add_event_cb(obj, action_scene_button_long_pressed, LV_EVENT_LONG_PRESSED, (void *)0);
             lv_obj_add_flag(obj, LV_OBJ_FLAG_CHECKABLE);

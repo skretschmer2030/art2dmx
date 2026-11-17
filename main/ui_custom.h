@@ -29,6 +29,11 @@ void ui_custom_open_scene_store_modal(uint8_t slot);
  */
 void ui_custom_show_main_keyboard(bool show);
 
+/**
+ * @brief Delete/clear the currently opened scene slot in the Store Scene modal and close the modal.
+ */
+void ui_custom_delete_staged_scene(void);
+
 #ifdef __cplusplus
 }
 #endif

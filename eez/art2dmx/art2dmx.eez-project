@@ -258,6 +258,15 @@
       "componentGroups": [],
       "userProperties": [],
       "name": "StatusBtnClicked"
+    },
+    {
+      "objID": "5ed27757-a108-4a43-c27d-2adc58ef6a24",
+      "components": [],
+      "connectionLines": [],
+      "localVariables": [],
+      "componentGroups": [],
+      "userProperties": [],
+      "name": "SceneStoreDeleteBtn"
     }
   ],
   "userPages": [
@@ -533,9 +542,9 @@
                   "objID": "0c73f654-12d6-4411-a757-a889c9e7146c",
                   "type": "LVGLUserWidgetWidget",
                   "left": -2,
-                  "top": 122,
+                  "top": 123,
                   "width": 100,
-                  "height": 120,
+                  "height": 76,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -577,9 +586,9 @@
                   "objID": "20368549-588a-425a-87c2-581a6e329773",
                   "type": "LVGLUserWidgetWidget",
                   "left": 110,
-                  "top": 122,
+                  "top": 123,
                   "width": 100,
-                  "height": 120,
+                  "height": 76,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -621,9 +630,9 @@
                   "objID": "8eef589f-4a05-4038-e700-109f3789c71c",
                   "type": "LVGLUserWidgetWidget",
                   "left": 223,
-                  "top": 122,
+                  "top": 123,
                   "width": 100,
-                  "height": 120,
+                  "height": 76,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -665,9 +674,9 @@
                   "objID": "217ac7ef-44d6-4f11-b24f-75adc01152dd",
                   "type": "LVGLUserWidgetWidget",
                   "left": 335,
-                  "top": 122,
+                  "top": 123,
                   "width": 100,
-                  "height": 120,
+                  "height": 76,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -709,9 +718,9 @@
                   "objID": "2c5bfc5b-0e5c-49d9-8840-cffd53399e42",
                   "type": "LVGLUserWidgetWidget",
                   "left": -2,
-                  "top": 253,
+                  "top": 210,
                   "width": 100,
-                  "height": 120,
+                  "height": 76,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -753,9 +762,9 @@
                   "objID": "3eac6051-f84a-48f3-f53f-7edc02c86a52",
                   "type": "LVGLUserWidgetWidget",
                   "left": 110,
-                  "top": 253,
+                  "top": 210,
                   "width": 100,
-                  "height": 120,
+                  "height": 76,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -797,9 +806,9 @@
                   "objID": "01e19a5d-9c60-4253-e24d-1fd6ccac214b",
                   "type": "LVGLUserWidgetWidget",
                   "left": 223,
-                  "top": 253,
+                  "top": 210,
                   "width": 100,
-                  "height": 120,
+                  "height": 76,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -841,9 +850,9 @@
                   "objID": "35f1fd6e-9aec-49ef-8347-208a292c75c5",
                   "type": "LVGLUserWidgetWidget",
                   "left": 335,
-                  "top": 253,
+                  "top": 210,
                   "width": 100,
-                  "height": 120,
+                  "height": 76,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -878,6 +887,182 @@
                   "userWidgetPageName": "sceneButton",
                   "userPropertyValues": {
                     "objID": "ccaf293e-ecc7-42e5-cd29-2ff0a3f273d2",
+                    "values": {}
+                  }
+                },
+                {
+                  "objID": "c0182473-aa7f-46f2-d16b-9658ccb05b91",
+                  "type": "LVGLUserWidgetWidget",
+                  "left": -2,
+                  "top": 297,
+                  "width": 100,
+                  "height": 76,
+                  "customInputs": [],
+                  "customOutputs": [],
+                  "style": {
+                    "objID": "ffb921e3-06a2-4e2a-d477-de5afd1582e5",
+                    "useStyle": "default",
+                    "conditionalStyles": [],
+                    "childStyles": []
+                  },
+                  "timeline": [],
+                  "eventHandlers": [],
+                  "leftUnit": "px",
+                  "topUnit": "px",
+                  "widthUnit": "px",
+                  "heightUnit": "px",
+                  "children": [],
+                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE|OVERFLOW_VISIBLE",
+                  "hiddenFlagType": "literal",
+                  "clickableFlag": true,
+                  "clickableFlagType": "literal",
+                  "flagScrollbarMode": "",
+                  "flagScrollDirection": "",
+                  "scrollSnapX": "",
+                  "scrollSnapY": "",
+                  "checkedStateType": "literal",
+                  "disabledStateType": "literal",
+                  "states": "",
+                  "localStyles": {
+                    "objID": "01f98efb-dd66-4570-c9f0-593b3adcadcf"
+                  },
+                  "group": "",
+                  "groupIndex": 0,
+                  "userWidgetPageName": "sceneButton",
+                  "userPropertyValues": {
+                    "objID": "c3ea9c6e-e8cd-4124-dac0-c6056d9ff1dd",
+                    "values": {}
+                  }
+                },
+                {
+                  "objID": "08f0bca4-8043-489b-b9a5-e3faf0173867",
+                  "type": "LVGLUserWidgetWidget",
+                  "left": 110,
+                  "top": 297,
+                  "width": 100,
+                  "height": 76,
+                  "customInputs": [],
+                  "customOutputs": [],
+                  "style": {
+                    "objID": "1581a150-3b39-4c7a-b971-bcf0691e4f39",
+                    "useStyle": "default",
+                    "conditionalStyles": [],
+                    "childStyles": []
+                  },
+                  "timeline": [],
+                  "eventHandlers": [],
+                  "leftUnit": "px",
+                  "topUnit": "px",
+                  "widthUnit": "px",
+                  "heightUnit": "px",
+                  "children": [],
+                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE|OVERFLOW_VISIBLE",
+                  "hiddenFlagType": "literal",
+                  "clickableFlag": true,
+                  "clickableFlagType": "literal",
+                  "flagScrollbarMode": "",
+                  "flagScrollDirection": "",
+                  "scrollSnapX": "",
+                  "scrollSnapY": "",
+                  "checkedStateType": "literal",
+                  "disabledStateType": "literal",
+                  "states": "",
+                  "localStyles": {
+                    "objID": "ded19751-cd35-4f65-c494-6a5a91a953ef"
+                  },
+                  "group": "",
+                  "groupIndex": 0,
+                  "userWidgetPageName": "sceneButton",
+                  "userPropertyValues": {
+                    "objID": "d677baad-c651-4472-bb0a-ce84d4ac379a",
+                    "values": {}
+                  }
+                },
+                {
+                  "objID": "1689f953-9646-48e2-9bb9-c05481504d84",
+                  "type": "LVGLUserWidgetWidget",
+                  "left": 223,
+                  "top": 297,
+                  "width": 100,
+                  "height": 76,
+                  "customInputs": [],
+                  "customOutputs": [],
+                  "style": {
+                    "objID": "a0f7c407-c440-4aeb-b3f2-9c8eaca57eb5",
+                    "useStyle": "default",
+                    "conditionalStyles": [],
+                    "childStyles": []
+                  },
+                  "timeline": [],
+                  "eventHandlers": [],
+                  "leftUnit": "px",
+                  "topUnit": "px",
+                  "widthUnit": "px",
+                  "heightUnit": "px",
+                  "children": [],
+                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE|OVERFLOW_VISIBLE",
+                  "hiddenFlagType": "literal",
+                  "clickableFlag": true,
+                  "clickableFlagType": "literal",
+                  "flagScrollbarMode": "",
+                  "flagScrollDirection": "",
+                  "scrollSnapX": "",
+                  "scrollSnapY": "",
+                  "checkedStateType": "literal",
+                  "disabledStateType": "literal",
+                  "states": "",
+                  "localStyles": {
+                    "objID": "5dbbec38-34db-4fb5-ed50-3f26e21684d8"
+                  },
+                  "group": "",
+                  "groupIndex": 0,
+                  "userWidgetPageName": "sceneButton",
+                  "userPropertyValues": {
+                    "objID": "13678013-d59e-418a-c87b-c51171fd5d2c",
+                    "values": {}
+                  }
+                },
+                {
+                  "objID": "27b5e68f-022b-44a9-f8e7-f86590aef010",
+                  "type": "LVGLUserWidgetWidget",
+                  "left": 335,
+                  "top": 297,
+                  "width": 100,
+                  "height": 76,
+                  "customInputs": [],
+                  "customOutputs": [],
+                  "style": {
+                    "objID": "221233aa-5acb-4359-df1d-59d6ec974715",
+                    "useStyle": "default",
+                    "conditionalStyles": [],
+                    "childStyles": []
+                  },
+                  "timeline": [],
+                  "eventHandlers": [],
+                  "leftUnit": "px",
+                  "topUnit": "px",
+                  "widthUnit": "px",
+                  "heightUnit": "px",
+                  "children": [],
+                  "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE|OVERFLOW_VISIBLE",
+                  "hiddenFlagType": "literal",
+                  "clickableFlag": true,
+                  "clickableFlagType": "literal",
+                  "flagScrollbarMode": "",
+                  "flagScrollDirection": "",
+                  "scrollSnapX": "",
+                  "scrollSnapY": "",
+                  "checkedStateType": "literal",
+                  "disabledStateType": "literal",
+                  "states": "",
+                  "localStyles": {
+                    "objID": "20f17928-6450-4e0b-99b7-e1cd8270679d"
+                  },
+                  "group": "",
+                  "groupIndex": 0,
+                  "userWidgetPageName": "sceneButton",
+                  "userPropertyValues": {
+                    "objID": "64965669-8c32-433f-f557-38b62ccf8fc6",
                     "values": {}
                   }
                 }
@@ -2072,11 +2257,111 @@
                       "heightUnit": "content",
                       "children": [
                         {
+                          "objID": "f2904ed1-764d-4d75-e2b6-85dc9bf8761d",
+                          "type": "LVGLButtonWidget",
+                          "left": 0,
+                          "top": 0,
+                          "width": 32,
+                          "height": 44,
+                          "customInputs": [],
+                          "customOutputs": [],
+                          "style": {
+                            "objID": "3d8047ca-a3ab-4af4-fe56-5eb29c657bc1",
+                            "useStyle": "default",
+                            "conditionalStyles": [],
+                            "childStyles": []
+                          },
+                          "timeline": [],
+                          "eventHandlers": [
+                            {
+                              "objID": "2b2284fa-3c62-4d1e-c52b-b7ca83dd8b0a",
+                              "eventName": "PRESSED",
+                              "handlerType": "action",
+                              "action": "SceneStoreDeleteBtn",
+                              "userData": 0
+                            }
+                          ],
+                          "identifier": "SceneStoreDeleteBtn",
+                          "leftUnit": "px",
+                          "topUnit": "px",
+                          "widthUnit": "%",
+                          "heightUnit": "px",
+                          "children": [
+                            {
+                              "objID": "33acca9c-d5c6-4878-a494-d4bc155c1341",
+                              "type": "LVGLLabelWidget",
+                              "left": 0,
+                              "top": 0,
+                              "width": 49,
+                              "height": 16,
+                              "customInputs": [],
+                              "customOutputs": [],
+                              "style": {
+                                "objID": "2456e9e7-91f5-4fad-b5e6-af0b58e1ecbc",
+                                "useStyle": "default",
+                                "conditionalStyles": [],
+                                "childStyles": []
+                              },
+                              "timeline": [],
+                              "eventHandlers": [],
+                              "leftUnit": "px",
+                              "topUnit": "px",
+                              "widthUnit": "content",
+                              "heightUnit": "content",
+                              "children": [],
+                              "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
+                              "hiddenFlagType": "literal",
+                              "clickableFlagType": "literal",
+                              "flagScrollbarMode": "",
+                              "flagScrollDirection": "",
+                              "scrollSnapX": "",
+                              "scrollSnapY": "",
+                              "checkedStateType": "literal",
+                              "disabledStateType": "literal",
+                              "states": "",
+                              "localStyles": {
+                                "objID": "e97e72a2-df1f-4ee6-a31d-77bd558b3bf6",
+                                "definition": {
+                                  "MAIN": {
+                                    "DEFAULT": {
+                                      "align": "CENTER"
+                                    }
+                                  }
+                                }
+                              },
+                              "group": "",
+                              "groupIndex": 0,
+                              "text": "Delete",
+                              "textType": "literal",
+                              "longMode": "WRAP",
+                              "recolor": false,
+                              "useStaticText": true
+                            }
+                          ],
+                          "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_ON_FOCUS|SCROLL_WITH_ARROW|SNAPPABLE",
+                          "hiddenFlagType": "literal",
+                          "clickableFlag": true,
+                          "clickableFlagType": "literal",
+                          "flagScrollbarMode": "",
+                          "flagScrollDirection": "",
+                          "scrollSnapX": "",
+                          "scrollSnapY": "",
+                          "checkedStateType": "literal",
+                          "disabledStateType": "literal",
+                          "states": "",
+                          "useStyle": "nav_button",
+                          "localStyles": {
+                            "objID": "ad3fa494-4875-4caa-efc8-01a7cb0d4088"
+                          },
+                          "group": "",
+                          "groupIndex": 0
+                        },
+                        {
                           "objID": "42ca7f2a-e5c6-4c80-b90c-acec973601c1",
                           "type": "LVGLButtonWidget",
                           "left": 0,
                           "top": 0,
-                          "width": 48,
+                          "width": 32,
                           "height": 44,
                           "customInputs": [],
                           "customOutputs": [],
@@ -2168,7 +2453,7 @@
                           "type": "LVGLButtonWidget",
                           "left": 0,
                           "top": 0,
-                          "width": 48,
+                          "width": 32,
                           "height": 44,
                           "customInputs": [],
                           "customOutputs": [],
@@ -5362,7 +5647,7 @@
           "left": 0,
           "top": 0,
           "width": 100,
-          "height": 120,
+          "height": 100,
           "customInputs": [],
           "customOutputs": [],
           "style": {
@@ -5391,8 +5676,8 @@
           "identifier": "SceneButton",
           "leftUnit": "px",
           "topUnit": "px",
-          "widthUnit": "px",
-          "heightUnit": "px",
+          "widthUnit": "%",
+          "heightUnit": "%",
           "children": [
             {
               "objID": "c68389be-1137-4b02-cdfe-ee08509598dc",
@@ -5474,7 +5759,7 @@
       "left": 0,
       "top": 0,
       "width": 100,
-      "height": 120,
+      "height": 100,
       "isUsedAsUserWidget": true,
       "createAtStart": true,
       "deleteOnScreenUnload": false

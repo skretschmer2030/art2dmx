@@ -486,9 +486,10 @@ static void scene_store_color_btn_cb(lv_event_t *e)
 static lv_obj_t *get_scene_button(uint8_t slot)
 {
     lv_obj_t *const btns[STORAGE_MAX_SCENES] = {
-        objects.obj1__scene_button, objects.obj2__scene_button, objects.obj3__scene_button,  objects.obj4__scene_button,
-        objects.obj5__scene_button, objects.obj6__scene_button, objects.obj7__scene_button,  objects.obj8__scene_button,
-        objects.obj9__scene_button, objects.obj10__scene_button, objects.obj11__scene_button, objects.obj12__scene_button,
+        objects.obj1__scene_button,  objects.obj2__scene_button,  objects.obj3__scene_button,  objects.obj4__scene_button,
+        objects.obj5__scene_button,  objects.obj6__scene_button,  objects.obj7__scene_button,  objects.obj8__scene_button,
+        objects.obj9__scene_button,  objects.obj10__scene_button, objects.obj11__scene_button, objects.obj12__scene_button,
+        objects.obj13__scene_button, objects.obj14__scene_button, objects.obj15__scene_button, objects.obj16__scene_button,
     };
     return (slot < STORAGE_MAX_SCENES) ? btns[slot] : NULL;
 }
@@ -496,9 +497,10 @@ static lv_obj_t *get_scene_button(uint8_t slot)
 static lv_obj_t *get_scene_label(uint8_t slot)
 {
     lv_obj_t *const lbls[STORAGE_MAX_SCENES] = {
-        objects.obj1__scene_name_lbl, objects.obj2__scene_name_lbl, objects.obj3__scene_name_lbl,  objects.obj4__scene_name_lbl,
-        objects.obj5__scene_name_lbl, objects.obj6__scene_name_lbl, objects.obj7__scene_name_lbl,  objects.obj8__scene_name_lbl,
-        objects.obj9__scene_name_lbl, objects.obj10__scene_name_lbl, objects.obj11__scene_name_lbl, objects.obj12__scene_name_lbl,
+        objects.obj1__scene_name_lbl,  objects.obj2__scene_name_lbl,  objects.obj3__scene_name_lbl,  objects.obj4__scene_name_lbl,
+        objects.obj5__scene_name_lbl,  objects.obj6__scene_name_lbl,  objects.obj7__scene_name_lbl,  objects.obj8__scene_name_lbl,
+        objects.obj9__scene_name_lbl,  objects.obj10__scene_name_lbl, objects.obj11__scene_name_lbl, objects.obj12__scene_name_lbl,
+        objects.obj13__scene_name_lbl, objects.obj14__scene_name_lbl, objects.obj15__scene_name_lbl, objects.obj16__scene_name_lbl,
     };
     return (slot < STORAGE_MAX_SCENES) ? lbls[slot] : NULL;
 }
@@ -718,6 +720,13 @@ static void scene_store_cancel_cb(lv_event_t *e)
 {
     (void)e;
     close_scene_store_modal();
+}
+
+void ui_custom_delete_staged_scene(void)
+{
+    scene_manager_delete_slot(s_store_slot);
+    close_scene_store_modal();
+    ui_custom_update_scene_buttons();
 }
 
 static void scene_store_save_cb(lv_event_t *e)

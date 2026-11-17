@@ -58,6 +58,11 @@ esp_err_t scene_manager_save_staged(uint8_t slot_index,
                                     uint32_t color_hex);
 
 /**
+ * @brief Delete/clear a preset slot back to empty/uninitialized state and deactivate it if active.
+ */
+esp_err_t scene_manager_delete_slot(uint8_t slot_index);
+
+/**
  * @brief Enable or disable non-destructive Blackout (forces all 512 channels to 0).
  */
 void scene_manager_set_blackout(bool enabled);

@@ -161,9 +161,10 @@ static int find_scene_slot_from_event(lv_event_t *e)
     }
     lv_obj_t *target = lv_event_get_target_obj(e);
     lv_obj_t *const btns[STORAGE_MAX_SCENES] = {
-        objects.obj1__scene_button, objects.obj2__scene_button, objects.obj3__scene_button,  objects.obj4__scene_button,
-        objects.obj5__scene_button, objects.obj6__scene_button, objects.obj7__scene_button,  objects.obj8__scene_button,
-        objects.obj9__scene_button, objects.obj10__scene_button, objects.obj11__scene_button, objects.obj12__scene_button,
+        objects.obj1__scene_button,  objects.obj2__scene_button,  objects.obj3__scene_button,  objects.obj4__scene_button,
+        objects.obj5__scene_button,  objects.obj6__scene_button,  objects.obj7__scene_button,  objects.obj8__scene_button,
+        objects.obj9__scene_button,  objects.obj10__scene_button, objects.obj11__scene_button, objects.obj12__scene_button,
+        objects.obj13__scene_button, objects.obj14__scene_button, objects.obj15__scene_button, objects.obj16__scene_button,
     };
     for (int i = 0; i < STORAGE_MAX_SCENES; i++) {
         if (btns[i] && btns[i] == target) {
@@ -216,4 +217,9 @@ void action_scene_store_name_keyboard_hide(lv_event_t *e) {
     if (objects.scene_store_name_text) {
         lv_obj_remove_state(objects.scene_store_name_text, LV_STATE_FOCUSED);
     }
+}
+
+void action_scene_store_delete_btn(lv_event_t *e) {
+    (void)e;
+    ui_custom_delete_staged_scene();
 }
