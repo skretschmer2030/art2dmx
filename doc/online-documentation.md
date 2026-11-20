@@ -102,12 +102,12 @@ Uses SPI pins (can also be repurposed if no MicroSD card is inserted):
 ## 4. Verified Wiring for DMX512 (`art2dmx`)
 
 ### A. Waveshare `TTL TO RS485 (C)` (Galvanic-Isolated Auto-Direction Module)
-The Waveshare `TTL TO RS485 (C)` has 4 TTL pins (`VCC`, `GND`, `TXD`, `RXD`) and 3 isolated RS-485 pins (`A+`, `B-`, `PE`) with automatic hardware direction control (no `DE`/`RE` pin required) and 3 onboard status LEDs (`PWR`, `T`, `R`):
+The Waveshare `TTL TO RS485 (C)` has 4 TTL pins (`VCC`, `GND`, `TXD`, `RXD`) and 3 isolated RS-485 pins (`A+`, `B-`, `PE`) with automatic hardware direction control (no `DE`/`RE` pin required) and 3 onboard status LEDs (`PWR`, `T`, `R`).
+**Important:** Waveshare labels `RXD` and `TXD` from the module's perspective (`RXD` = data received *by* the module from the MCU's `TX`; `TXD` = data transmitted *by* the module to the MCU's `RX`):
 
-- **Pin 1 (`5V`, Row 4 right)** → Waveshare `VCC` (`3.3V–5V` input)
+- **Pin 1 (`5V`, Row 4 right, via 3.3V/3.85V step-down)** → Waveshare `VCC` (`3.3V–5V` input)
 - **Pin 2 or 3 (`GND`, Row 1 left/right)** → Waveshare `GND`
-- **Pin 6 (`L1` / `GPIO 40`, Row 2 left)** → Waveshare `TXD` (`UART1 TX` active-LOW input; green `T` LED lights continuously during 40 Hz DMX transmission)
-- **Waveshare `RXD`** → Leave unconnected (DMX512 output only)
+- **Pin 6 (`L1` / `GPIO 40`, Row 2 left)** → **Waveshare `RXD`** (`UART1 TX` input to the RS-485 transmitter!)
 - **Waveshare `A+`** → DMX XLR Pin 3 (`Data +`)
 - **Waveshare `B-`** → DMX XLR Pin 2 (`Data -`)
 - **Waveshare `PE`** → DMX XLR Pin 1 (`Shield / Signal Common`)
