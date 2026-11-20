@@ -9,7 +9,7 @@
 static const char *TAG = "storage_groups";
 
 #define GROUPS_JSON_PATH    "/spiffs/groups.json"
-#define GROUPS_JSON_VERSION 1
+#define GROUPS_JSON_VERSION 2
 
 /* --------------------------------------------------------------------------
  * Default Fixture Groups (from dot2 showfile)
@@ -19,38 +19,49 @@ void storage_groups_init_defaults(fixture_group_t groups[STORAGE_MAX_GROUPS])
 {
     memset(groups, 0, sizeof(fixture_group_t) * STORAGE_MAX_GROUPS);
 
-    // MH: MH 1..2 (Hero Wash 640 FX, 91..140) + H340FX16 1..2 (Hero Wash 340FX, 171..202)
+    // MH Pos: Pan/Tilt/Speed of MH 1..2 (91..95, 116..120) + H340FX 1..2 (171..175, 187..191)
     groups[0].id = 1;
-    snprintf(groups[0].name, sizeof(groups[0].name), "MH");
-    groups[0].ranges[0] = (dmx_channel_range_t){ .start = 91,  .end = 140 };
-    groups[0].ranges[1] = (dmx_channel_range_t){ .start = 171, .end = 202 };
-    groups[0].range_count = 2;
+    snprintf(groups[0].name, sizeof(groups[0].name), "MH Pos");
+    groups[0].ranges[0] = (dmx_channel_range_t){ .start = 91,  .end = 95  };
+    groups[0].ranges[1] = (dmx_channel_range_t){ .start = 116, .end = 120 };
+    groups[0].ranges[2] = (dmx_channel_range_t){ .start = 171, .end = 175 };
+    groups[0].ranges[3] = (dmx_channel_range_t){ .start = 187, .end = 191 };
+    groups[0].range_count = 4;
+
+    // MH Light: Dim/Shutter/Color/Zoom/Effect of MH 1..2 (96..115, 121..140) + H340FX 1..2 (176..186, 192..202)
+    groups[1].id = 2;
+    snprintf(groups[1].name, sizeof(groups[1].name), "MH Light");
+    groups[1].ranges[0] = (dmx_channel_range_t){ .start = 96,  .end = 115 };
+    groups[1].ranges[1] = (dmx_channel_range_t){ .start = 121, .end = 140 };
+    groups[1].ranges[2] = (dmx_channel_range_t){ .start = 176, .end = 186 };
+    groups[1].ranges[3] = (dmx_channel_range_t){ .start = 192, .end = 202 };
+    groups[1].range_count = 4;
 
     // Spots: Spot (89) + Dim 1 (90) + Spot Kreuz (LED RGBW, 167..170)
-    groups[1].id = 2;
-    snprintf(groups[1].name, sizeof(groups[1].name), "Spots");
-    groups[1].ranges[0] = (dmx_channel_range_t){ .start = 89,  .end = 90 };
-    groups[1].ranges[1] = (dmx_channel_range_t){ .start = 167, .end = 170 };
-    groups[1].range_count = 2;
+    groups[2].id = 3;
+    snprintf(groups[2].name, sizeof(groups[2].name), "Spots");
+    groups[2].ranges[0] = (dmx_channel_range_t){ .start = 89,  .end = 90  };
+    groups[2].ranges[1] = (dmx_channel_range_t){ .start = 167, .end = 170 };
+    groups[2].range_count = 2;
 
     // Front: Front Light 1..4 (LED Theatre COB 200, 49..88)
-    groups[2].id = 3;
-    snprintf(groups[2].name, sizeof(groups[2].name), "Front");
-    groups[2].ranges[0] = (dmx_channel_range_t){ .start = 49,  .end = 88 };
-    groups[2].range_count = 1;
-
-    // Back: Back Light 1..4 (LED Silent Par 6 QCL, 1..24)
     groups[3].id = 4;
-    snprintf(groups[3].name, sizeof(groups[3].name), "Back");
-    groups[3].ranges[0] = (dmx_channel_range_t){ .start = 1,   .end = 24 };
+    snprintf(groups[3].name, sizeof(groups[3].name), "Front");
+    groups[3].ranges[0] = (dmx_channel_range_t){ .start = 49,  .end = 88  };
     groups[3].range_count = 1;
 
-    // Effect: Effect Light 1..4 (SeParQuad, 25..48) + xBrick 1..2 (141..166)
+    // Back: Back Light 1..4 (LED Silent Par 6 QCL, 1..24)
     groups[4].id = 5;
-    snprintf(groups[4].name, sizeof(groups[4].name), "Effect");
-    groups[4].ranges[0] = (dmx_channel_range_t){ .start = 25,  .end = 48 };
-    groups[4].ranges[1] = (dmx_channel_range_t){ .start = 141, .end = 166 };
-    groups[4].range_count = 2;
+    snprintf(groups[4].name, sizeof(groups[4].name), "Back");
+    groups[4].ranges[0] = (dmx_channel_range_t){ .start = 1,   .end = 24  };
+    groups[4].range_count = 1;
+
+    // Effect: Effect Light 1..4 (SeParQuad, 25..48) + xBrick 1..2 (141..166)
+    groups[5].id = 6;
+    snprintf(groups[5].name, sizeof(groups[5].name), "Effect");
+    groups[5].ranges[0] = (dmx_channel_range_t){ .start = 25,  .end = 48  };
+    groups[5].ranges[1] = (dmx_channel_range_t){ .start = 141, .end = 166 };
+    groups[5].range_count = 2;
 }
 
 /* --------------------------------------------------------------------------
@@ -295,11 +306,17 @@ void storage_groups_load_or_write_defaults(fixture_group_t groups[STORAGE_MAX_GR
     buf[nread] = '\0';
 
     fixture_group_t loaded[STORAGE_MAX_GROUPS];
-    if (storage_groups_parse_json(buf, loaded) == ESP_OK) {
+    cJSON *ver_root = cJSON_Parse(buf);
+    const cJSON *j_ver = ver_root ? cJSON_GetObjectItemCaseSensitive(ver_root, "version") : NULL;
+    int file_ver = cJSON_IsNumber(j_ver) ? j_ver->valueint : 0;
+    cJSON_Delete(ver_root);
+
+    if (file_ver == GROUPS_JSON_VERSION && storage_groups_parse_json(buf, loaded) == ESP_OK) {
         memcpy(groups, loaded, sizeof(fixture_group_t) * STORAGE_MAX_GROUPS);
-        ESP_LOGI(TAG, "Loaded fixture groups from %s", GROUPS_JSON_PATH);
+        ESP_LOGI(TAG, "Loaded fixture groups from %s (v%d)", GROUPS_JSON_PATH, file_ver);
     } else {
-        ESP_LOGW(TAG, "%s failed validation; restoring defaults", GROUPS_JSON_PATH);
+        ESP_LOGW(TAG, "%s outdated/invalid (v%d != v%d); writing updated defaults",
+                 GROUPS_JSON_PATH, file_ver, GROUPS_JSON_VERSION);
         storage_groups_write_spiffs(groups, true);
     }
 

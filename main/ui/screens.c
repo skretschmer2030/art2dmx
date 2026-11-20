@@ -482,15 +482,6 @@ void create_screen_main() {
                                     lv_line_set_points(obj, line_points, 2);
                                 }
                                 {
-                                    // SceneStoreMhCheck
-                                    lv_obj_t *obj = lv_checkbox_create(parent_obj);
-                                    objects.scene_store_mh_check = obj;
-                                    lv_obj_set_pos(obj, 0, 0);
-                                    lv_obj_set_size(obj, LV_PCT(47), LV_SIZE_CONTENT);
-                                    lv_checkbox_set_text_static(obj, "Moving Heads");
-                                    add_style_checkbox_dark(obj);
-                                }
-                                {
                                     // SceneStoreSpotsCheck
                                     lv_obj_t *obj = lv_checkbox_create(parent_obj);
                                     objects.scene_store_spots_check = obj;
@@ -524,6 +515,24 @@ void create_screen_main() {
                                     lv_obj_set_pos(obj, 0, 0);
                                     lv_obj_set_size(obj, LV_PCT(47), LV_SIZE_CONTENT);
                                     lv_checkbox_set_text_static(obj, "Effect");
+                                    add_style_checkbox_dark(obj);
+                                }
+                                {
+                                    // SceneStoreMhPosCheck
+                                    lv_obj_t *obj = lv_checkbox_create(parent_obj);
+                                    objects.scene_store_mh_pos_check = obj;
+                                    lv_obj_set_pos(obj, 0, 0);
+                                    lv_obj_set_size(obj, LV_PCT(47), LV_SIZE_CONTENT);
+                                    lv_checkbox_set_text_static(obj, "MH Pos");
+                                    add_style_checkbox_dark(obj);
+                                }
+                                {
+                                    // SceneStoreMhLightCheck
+                                    lv_obj_t *obj = lv_checkbox_create(parent_obj);
+                                    objects.scene_store_mh_light_check = obj;
+                                    lv_obj_set_pos(obj, 0, 0);
+                                    lv_obj_set_size(obj, LV_PCT(47), LV_SIZE_CONTENT);
+                                    lv_checkbox_set_text_static(obj, "MH Light");
                                     add_style_checkbox_dark(obj);
                                 }
                             }
@@ -657,7 +666,7 @@ void create_screen_settings() {
             lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-            create_user_widget_top(obj, 83);
+            create_user_widget_top(obj, 84);
         }
         {
             // SetupTabView
@@ -1210,7 +1219,7 @@ void create_screen_settings() {
 }
 
 void tick_screen_settings() {
-    tick_user_widget_top(83);
+    tick_user_widget_top(84);
 }
 
 void create_user_widget_top(lv_obj_t *parent_obj, int startWidgetIndex) {

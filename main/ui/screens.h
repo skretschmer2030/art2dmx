@@ -90,11 +90,12 @@ typedef struct _objects_t {
     lv_obj_t *scene_store_color_btn11;
     lv_obj_t *scene_store_color_btn12;
     lv_obj_t *scene_store_all_check;
-    lv_obj_t *scene_store_mh_check;
     lv_obj_t *scene_store_spots_check;
     lv_obj_t *scene_store_front_check;
     lv_obj_t *scene_store_back_check;
     lv_obj_t *scene_store_effect_check;
+    lv_obj_t *scene_store_mh_pos_check;
+    lv_obj_t *scene_store_mh_light_check;
     lv_obj_t *scene_store_delete_btn;
     lv_obj_t *scene_store_cancel_btn;
     lv_obj_t *scene_store_save_btn;

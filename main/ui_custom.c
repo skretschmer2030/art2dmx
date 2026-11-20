@@ -630,7 +630,8 @@ void ui_custom_open_scene_store_modal(uint8_t slot)
 
     lv_obj_t *const checks[] = {
         objects.scene_store_all_check,
-        objects.scene_store_mh_check,
+        objects.scene_store_mh_pos_check,
+        objects.scene_store_mh_light_check,
         objects.scene_store_spots_check,
         objects.scene_store_front_check,
         objects.scene_store_back_check,
@@ -672,7 +673,8 @@ static void scene_store_all_check_cb(lv_event_t *e)
     }
     bool all = lv_obj_has_state(objects.scene_store_all_check, LV_STATE_CHECKED);
     lv_obj_t *const groups[] = {
-        objects.scene_store_mh_check,
+        objects.scene_store_mh_pos_check,
+        objects.scene_store_mh_light_check,
         objects.scene_store_spots_check,
         objects.scene_store_front_check,
         objects.scene_store_back_check,
@@ -696,7 +698,8 @@ static void scene_store_group_check_cb(lv_event_t *e)
         return;
     }
     lv_obj_t *const groups[] = {
-        objects.scene_store_mh_check,
+        objects.scene_store_mh_pos_check,
+        objects.scene_store_mh_light_check,
         objects.scene_store_spots_check,
         objects.scene_store_front_check,
         objects.scene_store_back_check,
@@ -741,20 +744,23 @@ static void scene_store_save_cb(lv_event_t *e)
         lv_obj_has_state(objects.scene_store_all_check, LV_STATE_CHECKED)) {
         group_bits = 0xFF;
     } else {
-        if (objects.scene_store_mh_check && lv_obj_has_state(objects.scene_store_mh_check, LV_STATE_CHECKED)) {
+        if (objects.scene_store_mh_pos_check && lv_obj_has_state(objects.scene_store_mh_pos_check, LV_STATE_CHECKED)) {
             group_bits |= (1U << 0);
         }
-        if (objects.scene_store_spots_check && lv_obj_has_state(objects.scene_store_spots_check, LV_STATE_CHECKED)) {
+        if (objects.scene_store_mh_light_check && lv_obj_has_state(objects.scene_store_mh_light_check, LV_STATE_CHECKED)) {
             group_bits |= (1U << 1);
         }
-        if (objects.scene_store_front_check && lv_obj_has_state(objects.scene_store_front_check, LV_STATE_CHECKED)) {
+        if (objects.scene_store_spots_check && lv_obj_has_state(objects.scene_store_spots_check, LV_STATE_CHECKED)) {
             group_bits |= (1U << 2);
         }
-        if (objects.scene_store_back_check && lv_obj_has_state(objects.scene_store_back_check, LV_STATE_CHECKED)) {
+        if (objects.scene_store_front_check && lv_obj_has_state(objects.scene_store_front_check, LV_STATE_CHECKED)) {
             group_bits |= (1U << 3);
         }
-        if (objects.scene_store_effect_check && lv_obj_has_state(objects.scene_store_effect_check, LV_STATE_CHECKED)) {
+        if (objects.scene_store_back_check && lv_obj_has_state(objects.scene_store_back_check, LV_STATE_CHECKED)) {
             group_bits |= (1U << 4);
+        }
+        if (objects.scene_store_effect_check && lv_obj_has_state(objects.scene_store_effect_check, LV_STATE_CHECKED)) {
+            group_bits |= (1U << 5);
         }
     }
 
@@ -820,7 +826,8 @@ void ui_custom_init(void)
         lv_obj_add_event_cb(objects.scene_store_all_check, scene_store_all_check_cb, LV_EVENT_VALUE_CHANGED, NULL);
     }
     lv_obj_t *const group_checks[] = {
-        objects.scene_store_mh_check,
+        objects.scene_store_mh_pos_check,
+        objects.scene_store_mh_light_check,
         objects.scene_store_spots_check,
         objects.scene_store_front_check,
         objects.scene_store_back_check,
