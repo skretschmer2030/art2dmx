@@ -109,8 +109,10 @@ typedef struct _objects_t {
     lv_obj_t *obj17__black_btn;
     lv_obj_t *setup_tab_view;
     lv_obj_t *general_tab;
-    lv_obj_t *setup_general_dot2_ip;
-    lv_obj_t *setup_general_dot2_ip_btn;
+    lv_obj_t *setup_general_fade_time_value_label;
+    lv_obj_t *setup_general_fade_time_slider;
+    lv_obj_t *setup_general_blackout_fade_time_value_label;
+    lv_obj_t *setup_general_blackout_fade_time_slider;
     lv_obj_t *setup_general_qr;
     lv_obj_t *wifi_tab;
     lv_obj_t *setup_wifi_ssid_container;

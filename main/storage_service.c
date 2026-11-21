@@ -57,6 +57,8 @@ static void init_defaults_in_ram(void)
     s_device_cfg.last_active_scene       = 1;
     s_device_cfg.wifi_enabled            = true;
     s_device_cfg.wifi_mode               = 0;
+    s_device_cfg.fade_time_ms            = 2000;
+    s_device_cfg.blackout_fade_time_ms   = 1000;
 
     // Default 16 preset slots
     const scene_meta_t default_scenes[STORAGE_MAX_SCENES] = {
@@ -180,15 +182,27 @@ static void load_all_from_nvs(void)
 {
     nvs_handle_t h;
     if (nvs_open(NVS_NS_CONFIG, NVS_READONLY, &h) == ESP_OK) {
-        device_config_t loaded_cfg;
-        size_t len = sizeof(loaded_cfg);
-        if (nvs_get_blob(h, "dev_cfg", &loaded_cfg, &len) == ESP_OK &&
-            len == sizeof(loaded_cfg) &&
+        device_config_t loaded_cfg = s_device_cfg;
+        size_t len = 0;
+        if (nvs_get_blob(h, "dev_cfg", NULL, &len) == ESP_OK &&
+            len > 0 && len <= sizeof(loaded_cfg) &&
+            nvs_get_blob(h, "dev_cfg", &loaded_cfg, &len) == ESP_OK &&
             loaded_cfg.version == CONFIG_VERSION) {
+            if (len < sizeof(loaded_cfg)) {
+                write_device_cfg_to_nvs(&loaded_cfg);
+            }
+            if (loaded_cfg.fade_time_ms > 5000) {
+                loaded_cfg.fade_time_ms = 2000;
+            }
+            if (loaded_cfg.blackout_fade_time_ms > 5000) {
+                loaded_cfg.blackout_fade_time_ms = 1000;
+            }
             s_device_cfg = loaded_cfg;
-            ESP_LOGI(TAG, "Loaded device config from NVS (brightness=%u%%, failover=%u ms)",
+            ESP_LOGI(TAG, "Loaded device config from NVS (brightness=%u%%, failover=%u ms, fade=%u ms, bo_fade=%u ms)",
                      (unsigned)s_device_cfg.brightness_percent,
-                     (unsigned)s_device_cfg.failover_timeout_ms);
+                     (unsigned)s_device_cfg.failover_timeout_ms,
+                     (unsigned)s_device_cfg.fade_time_ms,
+                     (unsigned)s_device_cfg.blackout_fade_time_ms);
         } else {
             ESP_LOGI(TAG, "No existing NVS device config found; persisting defaults");
             write_device_cfg_to_nvs(&s_device_cfg);
@@ -365,6 +379,66 @@ esp_err_t storage_set_brightness_async(uint8_t brightness_percent)
         return ESP_OK;
     }
     s_device_cfg.brightness_percent = brightness_percent;
+    xSemaphoreGive(s_cache_mutex);
+
+    storage_job_t job = {
+        .type = STORAGE_JOB_SAVE_DEVICE_CFG,
+        .slot_index = 0,
+    };
+    return (xQueueSend(s_storage_queue, &job, 0) == pdTRUE) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+uint16_t storage_get_fade_time_ms(void)
+{
+    uint16_t fade_ms;
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    fade_ms = s_device_cfg.fade_time_ms;
+    xSemaphoreGive(s_cache_mutex);
+    return fade_ms;
+}
+
+esp_err_t storage_set_fade_time_async(uint16_t fade_time_ms)
+{
+    if (fade_time_ms > 5000) {
+        fade_time_ms = 5000;
+    }
+
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    if (s_device_cfg.fade_time_ms == fade_time_ms) {
+        xSemaphoreGive(s_cache_mutex);
+        return ESP_OK;
+    }
+    s_device_cfg.fade_time_ms = fade_time_ms;
+    xSemaphoreGive(s_cache_mutex);
+
+    storage_job_t job = {
+        .type = STORAGE_JOB_SAVE_DEVICE_CFG,
+        .slot_index = 0,
+    };
+    return (xQueueSend(s_storage_queue, &job, 0) == pdTRUE) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+uint16_t storage_get_blackout_fade_time_ms(void)
+{
+    uint16_t fade_ms;
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    fade_ms = s_device_cfg.blackout_fade_time_ms;
+    xSemaphoreGive(s_cache_mutex);
+    return fade_ms;
+}
+
+esp_err_t storage_set_blackout_fade_time_async(uint16_t fade_time_ms)
+{
+    if (fade_time_ms > 5000) {
+        fade_time_ms = 5000;
+    }
+
+    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
+    if (s_device_cfg.blackout_fade_time_ms == fade_time_ms) {
+        xSemaphoreGive(s_cache_mutex);
+        return ESP_OK;
+    }
+    s_device_cfg.blackout_fade_time_ms = fade_time_ms;
     xSemaphoreGive(s_cache_mutex);
 
     storage_job_t job = {

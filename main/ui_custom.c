@@ -275,6 +275,19 @@ static void update_diag_ip_labels(void)
             lv_label_set_text(objects.setup_diag_gateway_ip, "-");
         }
     }
+
+    if (objects.setup_general_qr) {
+        if (connected) {
+            char url[32];
+            int len = snprintf(url, sizeof(url), "http://" IPSTR "/", IP2STR(&info.ip));
+            if (len > 0) {
+                lv_qrcode_update(objects.setup_general_qr, url, (uint32_t)len);
+            }
+            lv_obj_remove_flag(objects.setup_general_qr, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(objects.setup_general_qr, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
 }
 
 static void wifi_enable_switch_cb(lv_event_t *e)
@@ -783,6 +796,32 @@ static void scene_mgr_ui_event_handler(void *arg, esp_event_base_t base, int32_t
     display_lvgl_unlock();
 }
 
+static void style_fade_slider(lv_obj_t *slider, lv_obj_t *value_label, const char *prefix, uint16_t fade_time_ms)
+{
+    if (!slider) {
+        return;
+    }
+
+    /* Style INDICATOR (filled bar) and KNOB (thumb) to match dark purple/pink theme */
+    lv_obj_set_style_bg_color(slider, lv_color_hex(0x33374d), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    lv_obj_set_style_bg_color(slider, lv_color_hex(0x8b63da), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_grad_color(slider, lv_color_hex(0xec4887), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_grad_dir(slider, LV_GRAD_DIR_HOR, LV_PART_INDICATOR | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_INDICATOR | LV_STATE_DEFAULT);
+
+    lv_obj_set_style_bg_color(slider, lv_color_hex(0xec4887), LV_PART_KNOB | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_KNOB | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_color(slider, lv_color_hex(0xff9ec4), LV_PART_KNOB | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(slider, 2, LV_PART_KNOB | LV_STATE_DEFAULT);
+
+    lv_slider_set_value(slider, (int32_t)fade_time_ms, LV_ANIM_OFF);
+    if (value_label) {
+        lv_label_set_text_fmt(value_label, "%s: %u ms", prefix, (unsigned)fade_time_ms);
+    }
+}
+
 void ui_custom_init(void)
 {
     style_setup_tabview(objects.setup_tab_view);
@@ -790,6 +829,12 @@ void ui_custom_init(void)
 
     device_config_t cfg;
     storage_get_device_config(&cfg);
+    style_fade_slider(objects.setup_general_fade_time_slider,
+                      objects.setup_general_fade_time_value_label,
+                      "Fade", cfg.fade_time_ms);
+    style_fade_slider(objects.setup_general_blackout_fade_time_slider,
+                      objects.setup_general_blackout_fade_time_value_label,
+                      "BO Fade", cfg.blackout_fade_time_ms);
     init_ssid_dropdown_placeholder(&cfg);
     update_diag_ip_labels();
 

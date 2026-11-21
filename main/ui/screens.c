@@ -684,6 +684,7 @@ void create_screen_settings() {
                     // GeneralTab
                     lv_obj_t *obj = lv_tabview_add_tab(parent_obj, "General");
                     objects.general_tab = obj;
+                    lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
                     add_style_tab_dark(obj);
                     lv_obj_set_style_layout(obj, LV_LAYOUT_FLEX, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_flex_flow(obj, LV_FLEX_FLOW_COLUMN, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -692,10 +693,9 @@ void create_screen_settings() {
                         {
                             lv_obj_t *obj = lv_obj_create(parent_obj);
                             lv_obj_set_pos(obj, 0, 0);
-                            lv_obj_set_size(obj, LV_PCT(100), LV_SIZE_CONTENT);
+                            lv_obj_set_size(obj, LV_PCT(100), 40);
                             lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                            lv_obj_set_style_pad_right(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -712,46 +712,75 @@ void create_screen_settings() {
                             lv_obj_set_style_flex_main_place(obj, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_flex_flow(obj, LV_FLEX_FLOW_ROW, LV_PART_MAIN | LV_STATE_DEFAULT);
                             lv_obj_set_style_flex_cross_place(obj, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_pad_right(obj, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_flex_track_place(obj, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
                             {
                                 lv_obj_t *parent_obj = obj;
                                 {
+                                    // SetupGeneralFadeTimeValueLabel
                                     lv_obj_t *obj = lv_label_create(parent_obj);
-                                    lv_obj_set_pos(obj, 0, 0);
-                                    lv_obj_set_size(obj, LV_PCT(30), LV_SIZE_CONTENT);
-                                    lv_label_set_text_static(obj, "Dot2 IP");
-                                }
-                                {
-                                    // SetupGeneralDot2IP
-                                    lv_obj_t *obj = lv_textarea_create(parent_obj);
-                                    objects.setup_general_dot2_ip = obj;
+                                    objects.setup_general_fade_time_value_label = obj;
                                     lv_obj_set_pos(obj, 0, 0);
                                     lv_obj_set_size(obj, LV_PCT(40), LV_SIZE_CONTENT);
-                                    lv_textarea_set_max_length(obj, 128);
-                                    lv_textarea_set_one_line(obj, false);
-                                    lv_textarea_set_password_mode(obj, false);
-                                    lv_obj_add_event_cb(obj, action_setup_general_dot2_ip_text_keyboard_show, LV_EVENT_FOCUSED, (void *)0);
-                                    lv_obj_add_event_cb(obj, action_setup_general_dot2_ip_text_keyboard_hide, LV_EVENT_READY, (void *)0);
-                                    lv_obj_add_event_cb(obj, action_setup_general_dot2_ip_text_keyboard_hide, LV_EVENT_CANCEL, (void *)0);
-                                    lv_obj_add_event_cb(obj, action_setup_general_dot2_ip_text_keyboard_hide, LV_EVENT_DEFOCUSED, (void *)0);
+                                    lv_label_set_text_static(obj, "fade time [ms]");
                                 }
                                 {
-                                    // SetupGeneralDot2IPBtn
-                                    lv_obj_t *obj = lv_button_create(parent_obj);
-                                    objects.setup_general_dot2_ip_btn = obj;
+                                    // setupGeneralFadeTimeSlider
+                                    lv_obj_t *obj = lv_slider_create(parent_obj);
+                                    objects.setup_general_fade_time_slider = obj;
+                                    lv_obj_set_pos(obj, 76, 0);
+                                    lv_obj_set_size(obj, LV_PCT(55), 10);
+                                    lv_slider_set_range(obj, 0, 5000);
+                                    lv_slider_set_value(obj, 3000, LV_ANIM_OFF);
+                                    lv_obj_add_event_cb(obj, action_setup_general_fade_time_changed, LV_EVENT_VALUE_CHANGED, (void *)0);
+                                    add_style_slider_dark(obj);
+                                }
+                            }
+                        }
+                        {
+                            lv_obj_t *obj = lv_obj_create(parent_obj);
+                            lv_obj_set_pos(obj, 0, 0);
+                            lv_obj_set_size(obj, LV_PCT(100), 40);
+                            lv_obj_set_style_pad_left(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_pad_top(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_pad_bottom(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_bg_opa(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_radius(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_layout(obj, LV_LAYOUT_FLEX, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            {
+                                static lv_coord_t dsc[] = {0, LV_GRID_TEMPLATE_LAST};
+                                lv_obj_set_style_grid_row_dsc_array(obj, dsc, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            }
+                            {
+                                static lv_coord_t dsc[] = {0, LV_GRID_TEMPLATE_LAST};
+                                lv_obj_set_style_grid_column_dsc_array(obj, dsc, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            }
+                            lv_obj_set_style_flex_main_place(obj, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_flex_flow(obj, LV_FLEX_FLOW_ROW, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_flex_cross_place(obj, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_pad_right(obj, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            lv_obj_set_style_flex_track_place(obj, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                            {
+                                lv_obj_t *parent_obj = obj;
+                                {
+                                    // SetupGeneralBlackoutFadeTimeValueLabel
+                                    lv_obj_t *obj = lv_label_create(parent_obj);
+                                    objects.setup_general_blackout_fade_time_value_label = obj;
                                     lv_obj_set_pos(obj, 0, 0);
-                                    lv_obj_set_size(obj, 70, 40);
-                                    lv_obj_add_event_cb(obj, action_setup_general_dot2_ip_btn_pressed, LV_EVENT_PRESSED, (void *)0);
-                                    add_style_nav_button(obj);
-                                    {
-                                        lv_obj_t *parent_obj = obj;
-                                        {
-                                            lv_obj_t *obj = lv_label_create(parent_obj);
-                                            lv_obj_set_pos(obj, 0, 0);
-                                            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-                                            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-                                            lv_label_set_text_static(obj, "ArtnetIP");
-                                        }
-                                    }
+                                    lv_obj_set_size(obj, LV_PCT(40), LV_SIZE_CONTENT);
+                                    lv_label_set_text_static(obj, "blackout time [ms]");
+                                }
+                                {
+                                    // setupGeneralBlackoutFadeTimeSlider
+                                    lv_obj_t *obj = lv_slider_create(parent_obj);
+                                    objects.setup_general_blackout_fade_time_slider = obj;
+                                    lv_obj_set_pos(obj, 76, 0);
+                                    lv_obj_set_size(obj, LV_PCT(55), 10);
+                                    lv_slider_set_range(obj, 0, 5000);
+                                    lv_slider_set_value(obj, 3000, LV_ANIM_OFF);
+                                    lv_obj_add_event_cb(obj, action_setup_general_blackout_fade_time_changed, LV_EVENT_VALUE_CHANGED, (void *)0);
+                                    add_style_slider_dark(obj);
                                 }
                             }
                         }

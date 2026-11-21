@@ -42,6 +42,8 @@ typedef struct {
     uint8_t  wifi_mode;               // 0=STA, 1=AP, 2=APSTA
     char     wifi_ssid[33];
     char     wifi_password[65];
+    uint16_t fade_time_ms;            // Global scene crossfade duration in ms (0..5000 ms)
+    uint16_t blackout_fade_time_ms;   // Blackout fade in/out duration in ms (0..5000 ms)
 } device_config_t;
 
 /**
@@ -95,6 +97,18 @@ esp_err_t storage_save_device_config_async(const device_config_t *cfg);
  * @brief Helper to update and persist backlight brightness in NVS asynchronously.
  */
 esp_err_t storage_set_brightness_async(uint8_t brightness_percent);
+
+/**
+ * @brief Get or update the global scene crossfade time (0..5000 ms), persisted in NVS asynchronously.
+ */
+uint16_t storage_get_fade_time_ms(void);
+esp_err_t storage_set_fade_time_async(uint16_t fade_time_ms);
+
+/**
+ * @brief Get or update the Blackout fade time (0..5000 ms), persisted in NVS asynchronously.
+ */
+uint16_t storage_get_blackout_fade_time_ms(void);
+esp_err_t storage_set_blackout_fade_time_async(uint16_t fade_time_ms);
 
 /**
  * @brief Get metadata for a preset slot (slot_index: 0..5).

@@ -20,11 +20,21 @@ typedef struct {
     bool    is_fading;
 } fader_engine_t;
 
+typedef struct {
+    uint16_t current_scale_256; /* 0 = full blackout, 256 = 100% output */
+    uint16_t start_scale_256;
+    uint16_t target_scale_256;
+    int64_t  start_time_us;
+    int64_t  duration_us;
+    bool     is_fading;
+} blackout_fader_t;
+
 static portMUX_TYPE          s_mux = portMUX_INITIALIZER_UNLOCKED;
 static scene_manager_state_t s_state;
 static uint8_t               s_output_buf[DMX_UNIVERSE_SIZE];
 static uint8_t               s_frozen_snapshot[DMX_UNIVERSE_SIZE];
 static fader_engine_t        s_fader;
+static blackout_fader_t      s_bo_fader;
 
 static bool masks_overlap(const uint8_t *a, const uint8_t *b)
 {
@@ -103,7 +113,7 @@ static void artnet_event_handler(void *arg, esp_event_base_t event_base,
         s_state.source_mode = SCENE_SOURCE_STANDALONE;
         if (has_fallback) {
             s_state.active_slots_mask = (uint16_t)(1U << fallback_slot);
-            uint32_t fade_ms = cfg.auto_fade_on_failover ? meta.fade_ms : 0;
+            uint32_t fade_ms = cfg.auto_fade_on_failover ? cfg.fade_time_ms : 0;
             start_fader_locked(&preset, fade_ms);
         }
         taskEXIT_CRITICAL(&s_mux);
@@ -119,6 +129,10 @@ esp_err_t scene_manager_init(void)
     memset(s_output_buf, 0, sizeof(s_output_buf));
     memset(s_frozen_snapshot, 0, sizeof(s_frozen_snapshot));
     memset(&s_fader, 0, sizeof(s_fader));
+    memset(&s_bo_fader, 0, sizeof(s_bo_fader));
+    s_bo_fader.current_scale_256 = 256;
+    s_bo_fader.start_scale_256   = 256;
+    s_bo_fader.target_scale_256  = 256;
 
     device_config_t cfg;
     storage_get_device_config(&cfg);
@@ -178,6 +192,7 @@ esp_err_t scene_manager_recall(uint8_t slot_index)
     cur_mode = s_state.source_mode;
     taskEXIT_CRITICAL(&s_mux);
 
+    uint32_t fade_ms = storage_get_fade_time_ms();
     bool already_active = (cur_mode == SCENE_SOURCE_STANDALONE) && ((cur_mask & (1U << slot_index)) != 0);
 
     if (already_active) {
@@ -188,11 +203,11 @@ esp_err_t scene_manager_recall(uint8_t slot_index)
 
         taskENTER_CRITICAL(&s_mux);
         s_state.active_slots_mask &= (uint16_t)~(1U << slot_index);
-        start_fader_locked(&zero_preset, meta.fade_ms);
+        start_fader_locked(&zero_preset, fade_ms);
         taskEXIT_CRITICAL(&s_mux);
 
         ESP_LOGI(TAG, "Deactivated slot #%u '%s' (fade=%lu ms)",
-                 (unsigned)(slot_index + 1), meta.name, (unsigned long)meta.fade_ms);
+                 (unsigned)(slot_index + 1), meta.name, (unsigned long)fade_ms);
     } else {
         /* Activate: deselect any currently active scenes whose channel_mask overlaps */
         uint16_t new_mask = (cur_mode == SCENE_SOURCE_STANDALONE) ? cur_mask : 0;
@@ -216,11 +231,11 @@ esp_err_t scene_manager_recall(uint8_t slot_index)
         }
         s_state.source_mode = SCENE_SOURCE_STANDALONE;
         s_state.active_slots_mask = new_mask;
-        start_fader_locked(&preset, meta.fade_ms);
+        start_fader_locked(&preset, fade_ms);
         taskEXIT_CRITICAL(&s_mux);
 
         ESP_LOGI(TAG, "Recalled slot #%u '%s' (fade=%lu ms, active_mask=0x%03X)",
-                 (unsigned)(slot_index + 1), meta.name, (unsigned long)meta.fade_ms,
+                 (unsigned)(slot_index + 1), meta.name, (unsigned long)fade_ms,
                  (unsigned)new_mask);
     }
 
@@ -325,11 +340,27 @@ esp_err_t scene_manager_delete_slot(uint8_t slot_index)
 
 void scene_manager_set_blackout(bool enabled)
 {
+    uint32_t fade_ms = storage_get_blackout_fade_time_ms();
+    uint16_t target = enabled ? 0U : 256U;
+    int64_t now_us = esp_timer_get_time();
+
     taskENTER_CRITICAL(&s_mux);
     s_state.blackout = enabled;
+    if (fade_ms == 0 || s_bo_fader.current_scale_256 == target) {
+        s_bo_fader.current_scale_256 = target;
+        s_bo_fader.start_scale_256   = target;
+        s_bo_fader.target_scale_256  = target;
+        s_bo_fader.is_fading         = false;
+    } else {
+        s_bo_fader.start_scale_256  = s_bo_fader.current_scale_256;
+        s_bo_fader.target_scale_256 = target;
+        s_bo_fader.start_time_us    = now_us;
+        s_bo_fader.duration_us      = (int64_t)fade_ms * 1000LL;
+        s_bo_fader.is_fading        = true;
+    }
     taskEXIT_CRITICAL(&s_mux);
 
-    ESP_LOGI(TAG, "Blackout %s", enabled ? "ON" : "OFF");
+    ESP_LOGI(TAG, "Blackout %s (fade=%lu ms)", enabled ? "ON" : "OFF", (unsigned long)fade_ms);
     esp_event_post(SCENE_EVENTS, SCENE_EVENT_STATE_CHANGED, NULL, 0, 0);
 }
 
@@ -381,15 +412,15 @@ void scene_manager_render_frame(uint8_t out_dmx_512[DMX_UNIVERSE_SIZE])
         return;
     }
 
-    bool blackout;
     scene_source_mode_t mode;
+    uint16_t bo_scale_256;
+    int64_t now_us = esp_timer_get_time();
 
     taskENTER_CRITICAL(&s_mux);
-    blackout = s_state.blackout;
     mode = s_state.source_mode;
 
-    if (!blackout && mode == SCENE_SOURCE_STANDALONE && s_fader.is_fading) {
-        int64_t elapsed = esp_timer_get_time() - s_fader.start_time_us;
+    if (mode == SCENE_SOURCE_STANDALONE && s_fader.is_fading) {
+        int64_t elapsed = now_us - s_fader.start_time_us;
         float progress = (s_fader.duration_us > 0)
                          ? ((float)elapsed / (float)s_fader.duration_us)
                          : 1.0f;
@@ -412,15 +443,45 @@ void scene_manager_render_frame(uint8_t out_dmx_512[DMX_UNIVERSE_SIZE])
         }
     }
 
-    if (!blackout && mode == SCENE_SOURCE_STANDALONE) {
+    if (s_bo_fader.is_fading) {
+        int64_t elapsed = now_us - s_bo_fader.start_time_us;
+        if (elapsed >= s_bo_fader.duration_us || s_bo_fader.duration_us <= 0) {
+            s_bo_fader.current_scale_256 = s_bo_fader.target_scale_256;
+            s_bo_fader.is_fading = false;
+        } else if (elapsed <= 0) {
+            s_bo_fader.current_scale_256 = s_bo_fader.start_scale_256;
+        } else {
+            int32_t delta = (int32_t)s_bo_fader.target_scale_256 - (int32_t)s_bo_fader.start_scale_256;
+            int32_t step = (int32_t)((delta * elapsed) / s_bo_fader.duration_us);
+            int32_t val = (int32_t)s_bo_fader.start_scale_256 + step;
+            if (val < 0) {
+                val = 0;
+            } else if (val > 256) {
+                val = 256;
+            }
+            s_bo_fader.current_scale_256 = (uint16_t)val;
+        }
+    }
+    bo_scale_256 = s_bo_fader.current_scale_256;
+
+    if (mode == SCENE_SOURCE_STANDALONE && bo_scale_256 > 0) {
         memcpy(out_dmx_512, s_output_buf, DMX_UNIVERSE_SIZE);
     }
     taskEXIT_CRITICAL(&s_mux);
 
-    if (blackout) {
+    if (bo_scale_256 == 0) {
         memset(out_dmx_512, 0, DMX_UNIVERSE_SIZE);
-    } else if (mode == SCENE_SOURCE_LIVE_SACN) {
+        return;
+    }
+
+    if (mode == SCENE_SOURCE_LIVE_SACN) {
         bool online = false;
         artnet_get_dmx(out_dmx_512, &online);
+    }
+
+    if (bo_scale_256 < 256) {
+        for (int ch = 0; ch < DMX_UNIVERSE_SIZE; ch++) {
+            out_dmx_512[ch] = (uint8_t)(((uint16_t)out_dmx_512[ch] * bo_scale_256) >> 8);
+        }
     }
 }

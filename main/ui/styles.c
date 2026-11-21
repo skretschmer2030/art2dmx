@@ -587,6 +587,40 @@ void remove_style_checkbox_dark(lv_obj_t *obj) {
 };
 
 //
+// Style: slider_dark
+//
+
+void init_style_slider_dark_MAIN_DEFAULT(lv_style_t *style) {
+    lv_style_set_text_color(style, lv_color_hex(0x7b3fa0));
+    lv_style_set_text_opa(style, 255);
+    lv_style_set_bg_color(style, lv_color_hex(0x7b3fa0));
+    lv_style_set_bg_opa(style, 51);
+    lv_style_set_border_color(style, lv_color_hex(0x000000));
+    lv_style_set_bg_grad_color(style, lv_color_hex(0xc86cd8));
+    lv_style_set_bg_grad_stop(style, 255);
+};
+
+lv_style_t *get_style_slider_dark_MAIN_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_slider_dark_MAIN_DEFAULT(style);
+    }
+    return style;
+};
+
+void add_style_slider_dark(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_add_style(obj, get_style_slider_dark_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+};
+
+void remove_style_slider_dark(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_remove_style(obj, get_style_slider_dark_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+};
+
+//
 //
 //
 
@@ -604,6 +638,7 @@ void add_style(lv_obj_t *obj, int32_t styleIndex) {
         add_style_keyboard_dark,
         add_style_spinner_dark,
         add_style_checkbox_dark,
+        add_style_slider_dark,
     };
     add_style_funcs[styleIndex](obj);
 }
@@ -622,6 +657,7 @@ void remove_style(lv_obj_t *obj, int32_t styleIndex) {
         remove_style_keyboard_dark,
         remove_style_spinner_dark,
         remove_style_checkbox_dark,
+        remove_style_slider_dark,
     };
     remove_style_funcs[styleIndex](obj);
 }

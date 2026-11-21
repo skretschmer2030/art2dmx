@@ -87,30 +87,14 @@ void action_setup_wifi_password_text_keyboard_hide(lv_event_t *e) {
 
 void action_setup_general_dot2_ip_text_keyboard_show(lv_event_t *e) {
     (void)e;
-    show_keyboard_for(objects.setup_general_dot2_ip, LV_KEYBOARD_MODE_NUMBER, objects.general_tab);
 }
 
 void action_setup_general_dot2_ip_text_keyboard_hide(lv_event_t *e) {
     (void)e;
-    hide_keyboard_for(objects.setup_general_dot2_ip, objects.general_tab);
 }
 
 void action_setup_general_dot2_ip_btn_pressed(lv_event_t *e) {
     (void)e;
-    if (!objects.setup_general_dot2_ip) {
-        return;
-    }
-
-    // Take over the last known sACN sender IP (if any packet has been received yet)
-    artnet_status_t st;
-    artnet_get_status(&st);
-    if (st.source_ip.addr == 0) {
-        return;
-    }
-
-    char ip_str[16];
-    snprintf(ip_str, sizeof(ip_str), IPSTR, IP2STR(&st.source_ip));
-    lv_textarea_set_text(objects.setup_general_dot2_ip, ip_str);
 }
 
 void action_setup_wifi_trigger_scan(lv_event_t *e) {
@@ -197,6 +181,18 @@ void action_blackout_clicked(lv_event_t *e) {
     }
     lv_obj_t *btn = lv_event_get_target_obj(e);
     bool blackout = btn ? lv_obj_has_state(btn, LV_STATE_CHECKED) : false;
+
+    lv_obj_t *const bo_btns[2] = { objects.obj0__black_btn, objects.obj17__black_btn };
+    for (int i = 0; i < 2; i++) {
+        if (bo_btns[i] && bo_btns[i] != btn) {
+            if (blackout) {
+                lv_obj_add_state(bo_btns[i], LV_STATE_CHECKED);
+            } else {
+                lv_obj_remove_state(bo_btns[i], LV_STATE_CHECKED);
+            }
+        }
+    }
+
     scene_manager_set_blackout(blackout);
 }
 
@@ -222,4 +218,52 @@ void action_scene_store_name_keyboard_hide(lv_event_t *e) {
 void action_scene_store_delete_btn(lv_event_t *e) {
     (void)e;
     ui_custom_delete_staged_scene();
+}
+
+void action_setup_general_fade_time_changed(lv_event_t *e) {
+    (void)e;
+    if (!objects.setup_general_fade_time_slider) {
+        return;
+    }
+
+    int32_t raw = lv_slider_get_value(objects.setup_general_fade_time_slider);
+    if (raw < 0) {
+        raw = 0;
+    } else if (raw > 5000) {
+        raw = 5000;
+    }
+
+    /* Snap to 100 ms steps for clean display and touch selection */
+    uint16_t snapped = (uint16_t)(((raw + 50) / 100) * 100);
+    lv_slider_set_value(objects.setup_general_fade_time_slider, (int32_t)snapped, LV_ANIM_OFF);
+
+    if (objects.setup_general_fade_time_value_label) {
+        lv_label_set_text_fmt(objects.setup_general_fade_time_value_label, "Fade: %u ms", (unsigned)snapped);
+    }
+
+    storage_set_fade_time_async(snapped);
+}
+
+void action_setup_general_blackout_fade_time_changed(lv_event_t *e) {
+    (void)e;
+    if (!objects.setup_general_blackout_fade_time_slider) {
+        return;
+    }
+
+    int32_t raw = lv_slider_get_value(objects.setup_general_blackout_fade_time_slider);
+    if (raw < 0) {
+        raw = 0;
+    } else if (raw > 5000) {
+        raw = 5000;
+    }
+
+    /* Snap to 100 ms steps for clean display and touch selection */
+    uint16_t snapped = (uint16_t)(((raw + 50) / 100) * 100);
+    lv_slider_set_value(objects.setup_general_blackout_fade_time_slider, (int32_t)snapped, LV_ANIM_OFF);
+
+    if (objects.setup_general_blackout_fade_time_value_label) {
+        lv_label_set_text_fmt(objects.setup_general_blackout_fade_time_value_label, "BO Fade: %u ms", (unsigned)snapped);
+    }
+
+    storage_set_blackout_fade_time_async(snapped);
 }

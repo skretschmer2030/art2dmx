@@ -24,6 +24,8 @@ extern void action_scene_store_name_keyboard_show(lv_event_t * e);
 extern void action_scene_store_name_keyboard_hide(lv_event_t * e);
 extern void action_status_btn_clicked(lv_event_t * e);
 extern void action_scene_store_delete_btn(lv_event_t * e);
+extern void action_setup_general_fade_time_changed(lv_event_t * e);
+extern void action_setup_general_blackout_fade_time_changed(lv_event_t * e);
 
 #ifdef __cplusplus
 }
