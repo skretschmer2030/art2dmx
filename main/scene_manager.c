@@ -98,27 +98,44 @@ static void artnet_event_handler(void *arg, esp_event_base_t event_base,
         device_config_t cfg;
         storage_get_device_config(&cfg);
 
-        uint8_t fallback_slot = 0;
-        if (cfg.default_fallback_scene >= 1 && cfg.default_fallback_scene <= STORAGE_MAX_SCENES) {
-            fallback_slot = (uint8_t)(cfg.default_fallback_scene - 1);
+        uint16_t target_mask = cfg.last_active_slots_mask;
+        if (target_mask == 0 && cfg.default_fallback_scene >= 1 && cfg.default_fallback_scene <= STORAGE_MAX_SCENES) {
+            target_mask = (uint16_t)(1U << (cfg.default_fallback_scene - 1));
         }
 
-        scene_meta_t meta;
-        dmx_preset_file_t preset;
-        bool has_fallback = (storage_get_scene_meta(fallback_slot, &meta) == ESP_OK &&
-                             !meta.is_empty &&
-                             storage_load_preset(fallback_slot, &preset) == ESP_OK);
+        dmx_preset_file_t combined;
+        memset(&combined, 0, sizeof(combined));
+        uint16_t valid_mask = 0;
+
+        for (uint8_t slot = 0; slot < STORAGE_MAX_SCENES; slot++) {
+            if ((target_mask & (1U << slot)) == 0) {
+                continue;
+            }
+            scene_meta_t meta;
+            dmx_preset_file_t preset;
+            if (storage_get_scene_meta(slot, &meta) == ESP_OK &&
+                !meta.is_empty &&
+                storage_load_preset(slot, &preset) == ESP_OK) {
+                valid_mask |= (uint16_t)(1U << slot);
+                for (int ch = 0; ch < DMX_UNIVERSE_SIZE; ch++) {
+                    if (preset.channel_mask[ch / 8] & (1U << (ch % 8))) {
+                        combined.dmx_values[ch] = preset.dmx_values[ch];
+                        combined.channel_mask[ch / 8] |= (uint8_t)(1U << (ch % 8));
+                    }
+                }
+            }
+        }
 
         taskENTER_CRITICAL(&s_mux);
         s_state.source_mode = SCENE_SOURCE_STANDALONE;
-        if (has_fallback) {
-            s_state.active_slots_mask = (uint16_t)(1U << fallback_slot);
+        s_state.active_slots_mask = valid_mask;
+        if (valid_mask != 0) {
             uint32_t fade_ms = cfg.auto_fade_on_failover ? cfg.fade_time_ms : 0;
-            start_fader_locked(&preset, fade_ms);
+            start_fader_locked(&combined, fade_ms);
         }
         taskEXIT_CRITICAL(&s_mux);
 
-        ESP_LOGW(TAG, "Failover -> STANDALONE (fallback slot #%u)", (unsigned)(fallback_slot + 1));
+        ESP_LOGW(TAG, "Failover -> STANDALONE (active_mask=0x%04X)", (unsigned)valid_mask);
         esp_event_post(SCENE_EVENTS, SCENE_EVENT_STATE_CHANGED, NULL, 0, 0);
     }
 }
@@ -137,21 +154,26 @@ esp_err_t scene_manager_init(void)
     device_config_t cfg;
     storage_get_device_config(&cfg);
 
-    uint8_t init_slot = 0;
-    if (cfg.last_active_scene >= 1 && cfg.last_active_scene <= STORAGE_MAX_SCENES) {
-        init_slot = (uint8_t)(cfg.last_active_scene - 1);
+    uint16_t init_mask = cfg.last_active_slots_mask;
+    if (init_mask == 0 && cfg.last_active_scene >= 1 && cfg.last_active_scene <= STORAGE_MAX_SCENES) {
+        init_mask = (uint16_t)(1U << (cfg.last_active_scene - 1));
     }
 
-    scene_meta_t meta;
-    dmx_preset_file_t preset;
-    if (storage_get_scene_meta(init_slot, &meta) == ESP_OK &&
-        !meta.is_empty &&
-        storage_load_preset(init_slot, &preset) == ESP_OK) {
-        start_fader_locked(&preset, 0);
-        s_state.active_slots_mask = (uint16_t)(1U << init_slot);
-    } else {
-        s_state.active_slots_mask = 0;
+    uint16_t valid_mask = 0;
+    for (uint8_t slot = 0; slot < STORAGE_MAX_SCENES; slot++) {
+        if ((init_mask & (1U << slot)) == 0) {
+            continue;
+        }
+        scene_meta_t meta;
+        dmx_preset_file_t preset;
+        if (storage_get_scene_meta(slot, &meta) == ESP_OK &&
+            !meta.is_empty &&
+            storage_load_preset(slot, &preset) == ESP_OK) {
+            start_fader_locked(&preset, 0);
+            valid_mask |= (uint16_t)(1U << slot);
+        }
     }
+    s_state.active_slots_mask = valid_mask;
 
     artnet_status_t st;
     artnet_get_status(&st);
@@ -203,8 +225,11 @@ esp_err_t scene_manager_recall(uint8_t slot_index)
 
         taskENTER_CRITICAL(&s_mux);
         s_state.active_slots_mask &= (uint16_t)~(1U << slot_index);
+        uint16_t updated_mask = s_state.active_slots_mask;
         start_fader_locked(&zero_preset, fade_ms);
         taskEXIT_CRITICAL(&s_mux);
+
+        storage_set_active_scenes_async(updated_mask, 0);
 
         ESP_LOGI(TAG, "Deactivated slot #%u '%s' (fade=%lu ms)",
                  (unsigned)(slot_index + 1), meta.name, (unsigned long)fade_ms);
@@ -233,6 +258,8 @@ esp_err_t scene_manager_recall(uint8_t slot_index)
         s_state.active_slots_mask = new_mask;
         start_fader_locked(&preset, fade_ms);
         taskEXIT_CRITICAL(&s_mux);
+
+        storage_set_active_scenes_async(new_mask, (uint8_t)(slot_index + 1));
 
         ESP_LOGI(TAG, "Recalled slot #%u '%s' (fade=%lu ms, active_mask=0x%03X)",
                  (unsigned)(slot_index + 1), meta.name, (unsigned long)fade_ms,
@@ -316,10 +343,14 @@ esp_err_t scene_manager_delete_slot(uint8_t slot_index)
 
     dmx_preset_file_t old_preset;
     bool had_preset = (storage_load_preset(slot_index, &old_preset) == ESP_OK);
+    bool mask_changed = false;
+    uint16_t updated_mask = 0;
 
     taskENTER_CRITICAL(&s_mux);
     if ((s_state.active_slots_mask & (1U << slot_index)) != 0) {
         s_state.active_slots_mask &= (uint16_t)~(1U << slot_index);
+        updated_mask = s_state.active_slots_mask;
+        mask_changed = true;
         if (had_preset) {
             for (int ch = 0; ch < DMX_UNIVERSE_SIZE; ch++) {
                 if (old_preset.channel_mask[ch / 8] & (1U << (ch % 8))) {
@@ -329,6 +360,10 @@ esp_err_t scene_manager_delete_slot(uint8_t slot_index)
         }
     }
     taskEXIT_CRITICAL(&s_mux);
+
+    if (mask_changed) {
+        storage_set_active_scenes_async(updated_mask, 0);
+    }
 
     esp_err_t err = storage_delete_preset_async(slot_index);
     if (err == ESP_OK) {

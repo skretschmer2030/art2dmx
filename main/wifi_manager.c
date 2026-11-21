@@ -164,6 +164,8 @@ static void start_sta_connect(void)
     strlcpy((char *)sta_cfg.sta.ssid, s_target_ssid, sizeof(sta_cfg.sta.ssid));
     strlcpy((char *)sta_cfg.sta.password, s_target_pass, sizeof(sta_cfg.sta.password));
     sta_cfg.sta.threshold.authmode = (s_target_pass[0] != '\0') ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    sta_cfg.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    sta_cfg.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
 
     esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &sta_cfg);
     if (err != ESP_OK) {
@@ -181,6 +183,10 @@ static void start_sta_connect(void)
         ESP_LOGE(TAG, "esp_wifi_connect failed: %s", esp_err_to_name(err));
         set_state(WIFI_MGR_STATE_DISCONNECTED);
         schedule_reconnect_timer();
+    } else {
+        /* Guard against cold-boot connect attempts that stall without GOT_IP or DISCONNECTED */
+        stop_reconnect_timer();
+        esp_timer_start_once(s_reconn_timer, 8000ULL * 1000ULL);
     }
 }
 
@@ -527,7 +533,8 @@ static void task_wifi_manager(void *arg)
                     set_state(WIFI_MGR_STATE_DISABLED);
                 } else if (s_is_connected) {
                     set_state(WIFI_MGR_STATE_CONNECTED);
-                } else if (s_pending_connect_after_scan) {
+                } else if (s_pending_connect_after_scan ||
+                           (!s_user_disconnect && s_target_ssid[0] != '\0')) {
                     s_pending_connect_after_scan = false;
                     start_sta_connect();
                 } else {
@@ -545,8 +552,16 @@ static void task_wifi_manager(void *arg)
                 break;
 
             case MSG_INT_RECONNECT_TIMER:
-                if (s_wifi_enabled && !s_is_connected && s_state == WIFI_MGR_STATE_DISCONNECTED) {
-                    start_sta_connect();
+                if (s_wifi_enabled && !s_is_connected) {
+                    if (s_state == WIFI_MGR_STATE_CONNECTING) {
+                        ESP_LOGW(TAG, "Connect attempt timed out on '%s'; retrying", s_target_ssid);
+                        s_user_disconnect = true;
+                        esp_wifi_disconnect();
+                        set_state(WIFI_MGR_STATE_DISCONNECTED);
+                    }
+                    if (s_state == WIFI_MGR_STATE_DISCONNECTED) {
+                        start_sta_connect();
+                    }
                 }
                 break;
 
@@ -600,6 +615,19 @@ esp_err_t wifi_manager_init(void)
     storage_get_device_config(&dev_cfg);
     strlcpy(s_target_ssid, dev_cfg.wifi_ssid, sizeof(s_target_ssid));
     strlcpy(s_target_pass, dev_cfg.wifi_password, sizeof(s_target_pass));
+
+    /* Fallback: if app NVS config had empty SSID, recover credentials from ESP-IDF Wi-Fi NVS */
+    if (s_target_ssid[0] == '\0') {
+        wifi_config_t saved_sta = { 0 };
+        if (esp_wifi_get_config(WIFI_IF_STA, &saved_sta) == ESP_OK && saved_sta.sta.ssid[0] != '\0') {
+            strlcpy(s_target_ssid, (const char *)saved_sta.sta.ssid, sizeof(s_target_ssid));
+            strlcpy(s_target_pass, (const char *)saved_sta.sta.password, sizeof(s_target_pass));
+            strlcpy(dev_cfg.wifi_ssid, s_target_ssid, sizeof(dev_cfg.wifi_ssid));
+            strlcpy(dev_cfg.wifi_password, s_target_pass, sizeof(dev_cfg.wifi_password));
+            storage_save_device_config_async(&dev_cfg);
+            ESP_LOGI(TAG, "Recovered Wi-Fi SSID '%s' from net80211 NVS", s_target_ssid);
+        }
+    }
     s_mode = (dev_cfg.wifi_mode <= WIFI_MGR_MODE_APSTA) ? (wifi_mgr_mode_t)dev_cfg.wifi_mode : WIFI_MGR_MODE_STA;
 
     BaseType_t ok = xTaskCreatePinnedToCore(

@@ -44,6 +44,7 @@ typedef struct {
     char     wifi_password[65];
     uint16_t fade_time_ms;            // Global scene crossfade duration in ms (0..5000 ms)
     uint16_t blackout_fade_time_ms;   // Blackout fade in/out duration in ms (0..5000 ms)
+    uint16_t last_active_slots_mask;  // Bitmask of active standalone scene slots (bits 0..15)
 } device_config_t;
 
 /**
@@ -109,6 +110,11 @@ esp_err_t storage_set_fade_time_async(uint16_t fade_time_ms);
  */
 uint16_t storage_get_blackout_fade_time_ms(void);
 esp_err_t storage_set_blackout_fade_time_async(uint16_t fade_time_ms);
+
+/**
+ * @brief Persist the currently active scene slots bitmask and last active scene (1-based) in NVS asynchronously.
+ */
+esp_err_t storage_set_active_scenes_async(uint16_t active_slots_mask, uint8_t last_active_scene_1based);
 
 /**
  * @brief Get metadata for a preset slot (slot_index: 0..5).
