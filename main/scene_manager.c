@@ -33,6 +33,8 @@ static portMUX_TYPE          s_mux = portMUX_INITIALIZER_UNLOCKED;
 static scene_manager_state_t s_state;
 static uint8_t               s_output_buf[DMX_UNIVERSE_SIZE];
 static uint8_t               s_frozen_snapshot[DMX_UNIVERSE_SIZE];
+static dmx_preset_file_t     s_scratch_combined;
+static dmx_preset_file_t     s_scratch_preset;
 static fader_engine_t        s_fader;
 static blackout_fader_t      s_bo_fader;
 
@@ -103,8 +105,7 @@ static void artnet_event_handler(void *arg, esp_event_base_t event_base,
             target_mask = (uint16_t)(1U << (cfg.default_fallback_scene - 1));
         }
 
-        dmx_preset_file_t combined;
-        memset(&combined, 0, sizeof(combined));
+        memset(&s_scratch_combined, 0, sizeof(s_scratch_combined));
         uint16_t valid_mask = 0;
 
         for (uint8_t slot = 0; slot < STORAGE_MAX_SCENES; slot++) {
@@ -112,15 +113,14 @@ static void artnet_event_handler(void *arg, esp_event_base_t event_base,
                 continue;
             }
             scene_meta_t meta;
-            dmx_preset_file_t preset;
             if (storage_get_scene_meta(slot, &meta) == ESP_OK &&
                 !meta.is_empty &&
-                storage_load_preset(slot, &preset) == ESP_OK) {
+                storage_load_preset(slot, &s_scratch_preset) == ESP_OK) {
                 valid_mask |= (uint16_t)(1U << slot);
                 for (int ch = 0; ch < DMX_UNIVERSE_SIZE; ch++) {
-                    if (preset.channel_mask[ch / 8] & (1U << (ch % 8))) {
-                        combined.dmx_values[ch] = preset.dmx_values[ch];
-                        combined.channel_mask[ch / 8] |= (uint8_t)(1U << (ch % 8));
+                    if (s_scratch_preset.channel_mask[ch / 8] & (1U << (ch % 8))) {
+                        s_scratch_combined.dmx_values[ch] = s_scratch_preset.dmx_values[ch];
+                        s_scratch_combined.channel_mask[ch / 8] |= (uint8_t)(1U << (ch % 8));
                     }
                 }
             }
@@ -131,7 +131,7 @@ static void artnet_event_handler(void *arg, esp_event_base_t event_base,
         s_state.active_slots_mask = valid_mask;
         if (valid_mask != 0) {
             uint32_t fade_ms = cfg.auto_fade_on_failover ? cfg.fade_time_ms : 0;
-            start_fader_locked(&combined, fade_ms);
+            start_fader_locked(&s_scratch_combined, fade_ms);
         }
         taskEXIT_CRITICAL(&s_mux);
 
@@ -393,6 +393,7 @@ void scene_manager_set_blackout(bool enabled)
         s_bo_fader.duration_us      = (int64_t)fade_ms * 1000LL;
         s_bo_fader.is_fading        = true;
     }
+    s_state.is_fading = s_fader.is_fading || s_bo_fader.is_fading;
     taskEXIT_CRITICAL(&s_mux);
 
     ESP_LOGI(TAG, "Blackout %s (fade=%lu ms)", enabled ? "ON" : "OFF", (unsigned long)fade_ms);
@@ -497,6 +498,7 @@ void scene_manager_render_frame(uint8_t out_dmx_512[DMX_UNIVERSE_SIZE])
             s_bo_fader.current_scale_256 = (uint16_t)val;
         }
     }
+    s_state.is_fading = s_fader.is_fading || s_bo_fader.is_fading;
     bo_scale_256 = s_bo_fader.current_scale_256;
 
     if (mode == SCENE_SOURCE_STANDALONE && bo_scale_256 > 0) {

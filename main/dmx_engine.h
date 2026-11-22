@@ -24,6 +24,12 @@ uint32_t dmx_engine_get_frame_count(void);
  */
 bool dmx_engine_is_running(void);
 
+/**
+ * @brief Notify TaskDmxOut that a fresh network DMX frame (sACN/Art-Net) has arrived
+ *        so it can start the next DMX512 UART cycle immediately without beat-frequency jitter.
+ */
+void dmx_engine_notify_new_frame(void);
+
 #ifdef __cplusplus
 }
 #endif

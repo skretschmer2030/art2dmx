@@ -1,6 +1,7 @@
 #include "artnet.h"
 
 #include <errno.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -10,18 +11,24 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "esp_timer.h"
 
 #include "storage_service.h"
 #include "wifi_manager.h"
+#include "dmx_engine.h"
 
 /*
- * Network DMX input via sACN / ANSI E1.31 (Streaming ACN).
+ * Network DMX input via Art-Net v4 (UDP port 6454).
  *
- * - UDP port 5568, multicast group 239.255.<universe_hi>.<universe_lo> (unicast also accepted)
- * - Only E1.31 data packets (root vector 0x00000004, framing vector 0x00000002,
- *   DMP vector 0x02, START code 0x00) are applied to the blackboard.
- * - Universe sync / discovery packets (root vector 0x00000008) are ignored.
+ * Supported OpCodes:
+ * - OpPoll      (0x2000): Replies immediately with a 239-byte OpPollReply (0x2100)
+ *                         directly to the requester (Unicast) so Art-Net controllers
+ *                         and unicast bridges discover this node's IP and universe.
+ * - OpPollReply (0x2100): Ignored silently.
+ * - OpDmx       (0x5000): Validates protocol version >= 14 and target universe, copies
+ *                         up to 512 DMX channels into the blackboard, and notifies
+ *                         TaskDmxOut immediately for low-jitter phase-locked output.
  */
 
 static const char *TAG = "artnet";
@@ -29,32 +36,35 @@ static const char *TAG = "artnet";
 ESP_EVENT_DEFINE_BASE(ARTNET_EVENTS);
 
 /* Set to 1 to enable per-packet debug output on UART0 */
-#define SACN_DEBUG_RX           0
+#define ARTNET_DEBUG_RX             0
+
+/* Set to 1 to enable arrival jitter, sequence gap, and ch1 step instrumentation */
+#define ARTNET_TIMING_PROBE         0
+#define ARTNET_PROBE_INTERVAL_S     3
 
 /* Interval of the periodic status summary while ONLINE (0 = disabled) */
-#define SACN_STATS_INTERVAL_S   10
+#define ARTNET_STATS_INTERVAL_S     10
 
-#define SACN_MIN_PACKET_LEN     126     /* Header up to and including START code */
-#define SACN_MAX_PACKET_LEN     638     /* 126 + 512 slots */
-#define SACN_RX_BUF_SIZE        700
+#define ARTNET_HEADER_ID_LEN        8
+#define ARTNET_MIN_PACKET_LEN       10      /* "Art-Net\0" + OpCode (2B LE) */
+#define ARTNET_DMX_HEADER_LEN       18      /* Header up to DMX payload */
+#define ARTNET_POLL_MIN_LEN         12      /* "Art-Net\0" + OpCode + ProtVer */
+#define ARTNET_POLL_REPLY_LEN       239     /* Standard ArtPollReply packet size */
+#define ARTNET_RX_BUF_SIZE          600
 
-#define SACN_VECTOR_ROOT_DATA       0x00000004UL
-#define SACN_VECTOR_ROOT_EXTENDED   0x00000008UL
-#define SACN_VECTOR_FRAME_DATA      0x00000002UL
-#define SACN_VECTOR_DMP_SET_PROP    0x02
-#define SACN_DMP_ADDR_DATA_TYPE     0xA1
+#define ARTNET_OPCODE_POLL          0x2000U
+#define ARTNET_OPCODE_POLL_REPLY    0x2100U
+#define ARTNET_OPCODE_DMX           0x5000U
+#define ARTNET_OPCODE_SYNC          0x5200U
 
-#define SACN_OPT_PREVIEW_DATA       0x80
-#define SACN_OPT_STREAM_TERMINATED  0x40
+#define ARTNET_PROT_VER             14U
+#define ARTNET_UNIVERSE_MAX         0x7FFFU /* 15-bit Port-Address (0..32767) */
 
-#define SACN_UNIVERSE_MIN       1
-#define SACN_UNIVERSE_MAX       63999
+#define ARTNET_RECV_TIMEOUT_MS      200
+#define ARTNET_DEFAULT_TIMEOUT_MS   3000
 
-#define SACN_RECV_TIMEOUT_MS    200
-#define SACN_DEFAULT_TIMEOUT    1500
-
-static const uint8_t SACN_ACN_PID[12] = {
-    'A', 'S', 'C', '-', 'E', '1', '.', '1', '7', 0x00, 0x00, 0x00
+static const uint8_t ARTNET_ID[ARTNET_HEADER_ID_LEN] = {
+    'A', 'r', 't', '-', 'N', 'e', 't', 0x00
 };
 
 /* --------------------------------------------------------------------------
@@ -64,28 +74,41 @@ static portMUX_TYPE    s_bb_mux = portMUX_INITIALIZER_UNLOCKED;
 static uint8_t         s_dmx_universe[ARTNET_DMX_CHANNELS];
 static artnet_status_t s_status;
 
-static uint16_t        s_failover_timeout_ms = SACN_DEFAULT_TIMEOUT;
+static uint16_t        s_failover_timeout_ms = ARTNET_DEFAULT_TIMEOUT_MS;
 static volatile bool   s_net_up = false;
 static TaskHandle_t    s_artnet_task = NULL;
 
-/* Static RX buffer for TaskArtNet (zero heap allocation in packet loop) */
-static uint8_t         s_rx_buf[SACN_RX_BUF_SIZE];
+/* Static RX/TX buffers for TaskArtNet (zero heap allocation in packet loop) */
+static uint8_t         s_rx_buf[ARTNET_RX_BUF_SIZE];
+static uint8_t         s_poll_reply_buf[ARTNET_POLL_REPLY_LEN];
+
+#if ARTNET_TIMING_PROBE
+typedef struct {
+    int64_t  prev_rx_us;
+    uint32_t count;
+    uint32_t dt_min_us;
+    uint32_t dt_max_us;
+    uint64_t dt_sum_us;
+    uint32_t burst_lt_5ms;
+    uint32_t late_gt_45ms;
+    uint32_t seq_gaps;
+    uint8_t  prev_ch1;
+    bool     has_prev_ch1;
+    uint8_t  ch1_max_step;
+    uint32_t ch1_changes;
+} artnet_probe_t;
+
+static artnet_probe_t s_probe;
+#endif
+
+static inline uint16_t read_le16(const uint8_t *p)
+{
+    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
 
 static inline uint16_t read_be16(const uint8_t *p)
 {
     return ((uint16_t)p[0] << 8) | (uint16_t)p[1];
-}
-
-static inline uint32_t read_be32(const uint8_t *p)
-{
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
-           ((uint32_t)p[2] << 8)  |  (uint32_t)p[3];
-}
-
-static inline uint32_t sacn_multicast_addr(uint16_t universe)
-{
-    /* 239.255.<hi>.<lo> in network byte order */
-    return htonl((239UL << 24) | (255UL << 16) | ((uint32_t)(universe >> 8) << 8) | (universe & 0xFF));
 }
 
 static inline void count_dropped(void)
@@ -127,27 +150,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
     }
 }
 
-static bool sacn_join_universe(int sock, uint16_t universe, bool join)
-{
-    struct ip_mreq mreq = {0};
-    mreq.imr_multiaddr.s_addr = sacn_multicast_addr(universe);
-    mreq.imr_interface.s_addr = htonl(INADDR_ANY);
-
-    int opt = join ? IP_ADD_MEMBERSHIP : IP_DROP_MEMBERSHIP;
-    if (setsockopt(sock, IPPROTO_IP, opt, &mreq, sizeof(mreq)) < 0) {
-        ESP_LOGE(TAG, "%s multicast 239.255.%u.%u failed: errno %d",
-                 join ? "Join" : "Leave",
-                 (unsigned)(universe >> 8), (unsigned)(universe & 0xFF), errno);
-        return false;
-    }
-
-    ESP_LOGI(TAG, "%s sACN universe %u (239.255.%u.%u)",
-             join ? "Joined" : "Left", (unsigned)universe,
-             (unsigned)(universe >> 8), (unsigned)(universe & 0xFF));
-    return true;
-}
-
-static int open_sacn_socket(void)
+static int open_artnet_socket(void)
 {
     int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
     if (sock < 0) {
@@ -157,10 +160,11 @@ static int open_sacn_socket(void)
 
     int opt = 1;
     setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    setsockopt(sock, SOL_SOCKET, SO_BROADCAST, &opt, sizeof(opt));
 
     struct timeval tv = {
         .tv_sec = 0,
-        .tv_usec = SACN_RECV_TIMEOUT_MS * 1000,
+        .tv_usec = ARTNET_RECV_TIMEOUT_MS * 1000,
     };
     setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 
@@ -179,7 +183,8 @@ static int open_sacn_socket(void)
     s_status.listening = true;
     taskEXIT_CRITICAL(&s_bb_mux);
 
-    ESP_LOGI(TAG, "sACN listening on UDP port %d", ARTNET_UDP_PORT);
+    ESP_LOGI(TAG, "Art-Net listening on UDP port %d", ARTNET_UDP_PORT);
+    esp_event_post(ARTNET_EVENTS, ARTNET_EVENT_STARTED, NULL, 0, 0);
     return sock;
 }
 
@@ -194,12 +199,12 @@ static void go_offline(const char *reason)
     taskEXIT_CRITICAL(&s_bb_mux);
 
     if (was_online) {
-        ESP_LOGW(TAG, "sACN OFFLINE (%s)", reason);
+        ESP_LOGW(TAG, "Art-Net OFFLINE (%s)", reason);
         esp_event_post(ARTNET_EVENTS, ARTNET_EVENT_OFFLINE, NULL, 0, 0);
     }
 }
 
-static void close_sacn_socket(int *sock)
+static void close_artnet_socket(int *sock)
 {
     if (*sock >= 0) {
         close(*sock);
@@ -221,150 +226,279 @@ static void close_sacn_socket(int *sock)
 }
 
 /**
- * @brief Validate and apply one received E1.31 packet.
- * @return true if a valid data packet for the target universe was applied.
+ * @brief Build and send a 239-byte ArtPollReply (0x2100) to the ArtPoll sender.
  */
-static bool handle_sacn_packet(ssize_t rx_len, const struct sockaddr_in *from_addr,
-                               uint16_t target_universe, int64_t now_us,
-                               bool *out_became_online, bool *out_terminated)
+static void send_art_poll_reply(int sock, const struct sockaddr_in *from_addr, uint16_t universe)
+{
+    wifi_mgr_ip_info_t ip_info = {0};
+    wifi_manager_get_ip_info(&ip_info);
+
+    uint8_t mac[6] = {0};
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+
+    bool is_online;
+    taskENTER_CRITICAL(&s_bb_mux);
+    is_online = s_status.online;
+    taskEXIT_CRITICAL(&s_bb_mux);
+
+    uint8_t *r = s_poll_reply_buf;
+    memset(r, 0, sizeof(s_poll_reply_buf));
+
+    /* 0..7: ID "Art-Net\0" */
+    memcpy(&r[0], ARTNET_ID, ARTNET_HEADER_ID_LEN);
+
+    /* 8..9: OpCode = 0x2100 (OpPollReply, little-endian) */
+    r[8] = (uint8_t)(ARTNET_OPCODE_POLL_REPLY & 0xFF);
+    r[9] = (uint8_t)((ARTNET_OPCODE_POLL_REPLY >> 8) & 0xFF);
+
+    /* 10..13: Node IPv4 address */
+    memcpy(&r[10], &ip_info.ip.addr, 4);
+
+    /* 14..15: Port = 0x1936 (6454, little-endian) */
+    r[14] = (uint8_t)(ARTNET_UDP_PORT & 0xFF);
+    r[15] = (uint8_t)((ARTNET_UDP_PORT >> 8) & 0xFF);
+
+    /* 16..17: VersInfoH/L = 1.0 */
+    r[16] = 0x01;
+    r[17] = 0x00;
+
+    /* 18: NetSwitch (bits 14..8 of 15-bit Port-Address) */
+    r[18] = (uint8_t)((universe >> 8) & 0x7F);
+    /* 19: SubSwitch (bits 7..4 of 15-bit Port-Address) */
+    r[19] = (uint8_t)((universe >> 4) & 0x0F);
+
+    /* 20..21: OEM = 0xFFFF */
+    r[20] = 0xFF;
+    r[21] = 0xFF;
+
+    /* 23: Status1 (Normal firmware boot, indicators normal) */
+    r[23] = 0xE0;
+
+    /* 24..25: ESTA Manufacturer Code ("ES") */
+    r[24] = 'E';
+    r[25] = 'S';
+
+    /* 26..43: ShortName (18 bytes null-terminated) */
+    snprintf((char *)&r[26], 18, "art2dmx");
+
+    /* 44..107: LongName (64 bytes null-terminated) */
+    snprintf((char *)&r[44], 64, "art2dmx ESP32-S3 Smart DMX Panel (Uni %u)", (unsigned)universe);
+
+    /* 108..171: NodeReport (64 bytes null-terminated) */
+    snprintf((char *)&r[108], 64, "#0001 [0000] art2dmx OK (Uni %u)", (unsigned)universe);
+
+    /* 172..173: NumPortsH/L = 1 DMX512 Output Port */
+    r[172] = 0x00;
+    r[173] = 0x01;
+
+    /* 174..177: PortTypes[4] -> Port 0 = 0x80 (Output from Art-Net to DMX512) */
+    r[174] = 0x80;
+
+    /* 182..185: GoodOutput[4] -> Port 0 = 0x80 when actively transmitting */
+    r[182] = is_online ? 0x80 : 0x00;
+
+    /* 190..193: SwOut[4] -> low 4 bits of Universe for Port 0 */
+    r[190] = (uint8_t)(universe & 0x0F);
+
+    /* 200: Style = 0x00 (StNode: DMX to/from Art-Net device) */
+    r[200] = 0x00;
+
+    /* 201..206: MAC Address */
+    memcpy(&r[201], mac, 6);
+
+    /* 207..210: BindIp */
+    memcpy(&r[207], &ip_info.ip.addr, 4);
+    /* 211: BindIndex = 1 */
+    r[211] = 1;
+
+    /* 212: Status2 (DHCP capable + DHCP used + 15-bit Port-Address supported) */
+    r[212] = 0x0E;
+
+    /* Send directly back to the requester IP & port (Unicast) */
+    struct sockaddr_in dest = *from_addr;
+    sendto(sock, r, sizeof(s_poll_reply_buf), 0, (struct sockaddr *)&dest, sizeof(dest));
+
+    /* If the requester sent ArtPoll from an ephemeral port != 6454, also send to port 6454
+     * in case their listener socket is bound to 6454. */
+    if (ntohs(from_addr->sin_port) != ARTNET_UDP_PORT) {
+        dest.sin_port = htons(ARTNET_UDP_PORT);
+        sendto(sock, r, sizeof(s_poll_reply_buf), 0, (struct sockaddr *)&dest, sizeof(dest));
+    }
+
+    esp_ip4_addr_t src_ip = { .addr = from_addr->sin_addr.s_addr };
+    ESP_LOGI(TAG, "RX ArtPoll from " IPSTR ":%u -> sent ArtPollReply (Uni %u)",
+             IP2STR(&src_ip), (unsigned)ntohs(from_addr->sin_port), (unsigned)universe);
+}
+
+/**
+ * @brief Validate and handle one received Art-Net packet.
+ * @return true if a valid ArtDmx (0x5000) packet for the target universe was applied.
+ */
+static bool handle_artnet_packet(int sock, ssize_t rx_len, const struct sockaddr_in *from_addr,
+                                 uint16_t target_universe, int64_t now_us,
+                                 bool *out_became_online)
 {
     esp_ip4_addr_t src_ip = { .addr = from_addr->sin_addr.s_addr };
     const uint8_t *p = s_rx_buf;
 
     *out_became_online = false;
-    *out_terminated = false;
 
-    /* --- Root layer --- */
-    if (rx_len < 38 ||
-        read_be16(&p[0]) != 0x0010 ||
-        read_be16(&p[2]) != 0x0000 ||
-        memcmp(&p[4], SACN_ACN_PID, sizeof(SACN_ACN_PID)) != 0) {
-#if SACN_DEBUG_RX
-        ESP_LOGW(TAG, "RX non-sACN UDP packet from " IPSTR " (len=%d)", IP2STR(&src_ip), (int)rx_len);
+    if (rx_len < ARTNET_MIN_PACKET_LEN ||
+        memcmp(&p[0], ARTNET_ID, ARTNET_HEADER_ID_LEN) != 0) {
+#if ARTNET_DEBUG_RX
+        ESP_LOGW(TAG, "RX non-Art-Net UDP packet from " IPSTR " (len=%d)", IP2STR(&src_ip), (int)rx_len);
 #endif
         count_dropped();
         return false;
     }
 
-    uint32_t root_vector = read_be32(&p[18]);
-    if (root_vector == SACN_VECTOR_ROOT_EXTENDED) {
-        /* Universe sync / discovery: not used, ignore silently (not counted as error) */
-#if SACN_DEBUG_RX
-        ESP_LOGD(TAG, "RX sACN extended packet from " IPSTR " (len=%d)", IP2STR(&src_ip), (int)rx_len);
-#endif
+    uint16_t opcode = read_le16(&p[8]);
+
+    if (opcode == ARTNET_OPCODE_POLL) {
+        if (rx_len >= ARTNET_POLL_MIN_LEN && read_be16(&p[10]) >= ARTNET_PROT_VER) {
+            send_art_poll_reply(sock, from_addr, target_universe);
+        }
         return false;
     }
 
-    if (root_vector != SACN_VECTOR_ROOT_DATA || rx_len < SACN_MIN_PACKET_LEN) {
-#if SACN_DEBUG_RX
-        ESP_LOGW(TAG, "RX sACN dropped from " IPSTR " (rootVector=0x%08lX, len=%d)",
-                 IP2STR(&src_ip), (unsigned long)root_vector, (int)rx_len);
+    if (opcode == ARTNET_OPCODE_POLL_REPLY || opcode == ARTNET_OPCODE_SYNC) {
+        /* Ignore our own or other nodes' ArtPollReply and ArtSync packets */
+        return false;
+    }
+
+    if (opcode != ARTNET_OPCODE_DMX || rx_len < ARTNET_DMX_HEADER_LEN) {
+#if ARTNET_DEBUG_RX
+        ESP_LOGW(TAG, "RX Art-Net unsupported opcode=0x%04X len=%d from " IPSTR,
+                 (unsigned)opcode, (int)rx_len, IP2STR(&src_ip));
 #endif
         count_dropped();
         return false;
     }
 
-    /* --- Framing layer --- */
-    uint32_t frame_vector = read_be32(&p[40]);
-    uint8_t  priority     = p[108];
-    uint8_t  sequence     = p[111];
-    uint8_t  options      = p[112];
-    uint16_t universe     = read_be16(&p[113]);
+    /* --- OpDmx (0x5000) --- */
+    uint16_t prot_ver = read_be16(&p[10]);
+    uint8_t  sequence = p[12];
+    uint8_t  physical = p[13];
+    uint8_t  sub_uni  = p[14];
+    uint8_t  net      = p[15] & 0x7F;
+    uint16_t universe = ((uint16_t)net << 8) | (uint16_t)sub_uni;
+    uint16_t dmx_len  = read_be16(&p[16]);
 
-    /* --- DMP layer --- */
-    uint8_t  dmp_vector   = p[117];
-    uint8_t  addr_type    = p[118];
-    uint16_t prop_count   = read_be16(&p[123]);   /* START code + slots */
-    uint8_t  start_code   = p[125];
-    uint16_t dmx_len      = (prop_count > 0) ? (uint16_t)(prop_count - 1) : 0;
+    if (prot_ver < ARTNET_PROT_VER ||
+        dmx_len < 1 ||
+        dmx_len > ARTNET_DMX_CHANNELS ||
+        (ARTNET_DMX_HEADER_LEN + (ssize_t)dmx_len) > rx_len) {
+#if ARTNET_DEBUG_RX
+        ESP_LOGW(TAG, "RX ArtDmx malformed from " IPSTR " (ver=%u dmx_len=%u rx_len=%d)",
+                 IP2STR(&src_ip), (unsigned)prot_ver, (unsigned)dmx_len, (int)rx_len);
+#endif
+        count_dropped();
+        return false;
+    }
 
     if (universe != target_universe) {
-#if SACN_DEBUG_RX
-        ESP_LOGW(TAG, "RX sACN other universe from " IPSTR " (universe=%u target=%u)",
+#if ARTNET_DEBUG_RX
+        ESP_LOGW(TAG, "RX ArtDmx other universe from " IPSTR " (uni=%u target=%u)",
                  IP2STR(&src_ip), (unsigned)universe, (unsigned)target_universe);
 #endif
         count_dropped();
         return false;
     }
 
-    if (frame_vector != SACN_VECTOR_FRAME_DATA ||
-        dmp_vector != SACN_VECTOR_DMP_SET_PROP ||
-        addr_type != SACN_DMP_ADDR_DATA_TYPE ||
-        prop_count < 1 ||
-        dmx_len > ARTNET_DMX_CHANNELS ||
-        (SACN_MIN_PACKET_LEN + (ssize_t)dmx_len) > rx_len) {
-#if SACN_DEBUG_RX
-        ESP_LOGW(TAG, "RX sACN malformed from " IPSTR " (frameVec=0x%08lX dmpVec=0x%02X type=0x%02X count=%u len=%d)",
-                 IP2STR(&src_ip), (unsigned long)frame_vector, (unsigned)dmp_vector,
-                 (unsigned)addr_type, (unsigned)prop_count, (int)rx_len);
-#endif
-        count_dropped();
-        return false;
-    }
+    /* Sequence check (0x00 in Art-Net means sequence tracking disabled by sender) */
+    if (sequence != 0) {
+        bool online_now;
+        uint8_t last_seq;
+        taskENTER_CRITICAL(&s_bb_mux);
+        online_now = s_status.online;
+        last_seq = s_status.sequence;
+        taskEXIT_CRITICAL(&s_bb_mux);
 
-    if (options & SACN_OPT_STREAM_TERMINATED) {
-#if SACN_DEBUG_RX
-        ESP_LOGI(TAG, "RX sACN stream terminated by " IPSTR, IP2STR(&src_ip));
+        if (online_now && last_seq != 0) {
+            int8_t diff = (int8_t)(sequence - last_seq);
+            if (diff < 0 && diff > -20) {
+#if ARTNET_DEBUG_RX
+                ESP_LOGW(TAG, "RX ArtDmx out-of-order from " IPSTR " (seq=%u last=%u)",
+                         IP2STR(&src_ip), (unsigned)sequence, (unsigned)last_seq);
 #endif
-        *out_terminated = true;
-        return false;
-    }
-
-    if ((options & SACN_OPT_PREVIEW_DATA) || start_code != 0x00) {
-#if SACN_DEBUG_RX
-        ESP_LOGD(TAG, "RX sACN ignored from " IPSTR " (options=0x%02X startCode=0x%02X)",
-                 IP2STR(&src_ip), (unsigned)options, (unsigned)start_code);
-#endif
-        count_dropped();
-        return false;
-    }
-
-    /* E1.31 6.7.2: discard out-of-order packets (sequence diff in (-20, 0]) */
-    bool online_now;
-    uint8_t last_seq;
-    taskENTER_CRITICAL(&s_bb_mux);
-    online_now = s_status.online;
-    last_seq = s_status.sequence;
-    taskEXIT_CRITICAL(&s_bb_mux);
-
-    if (online_now) {
-        int8_t diff = (int8_t)(sequence - last_seq);
-        if (diff <= 0 && diff > -20) {
-#if SACN_DEBUG_RX
-            ESP_LOGW(TAG, "RX sACN out-of-order from " IPSTR " (seq=%u last=%u)",
-                     IP2STR(&src_ip), (unsigned)sequence, (unsigned)last_seq);
-#endif
-            count_dropped();
-            return false;
+                count_dropped();
+                return false;
+            }
         }
     }
 
     /* --- Apply to blackboard --- */
     taskENTER_CRITICAL(&s_bb_mux);
-    memcpy(s_dmx_universe, &p[126], dmx_len);
+#if ARTNET_TIMING_PROBE
+    uint8_t prev_seq = s_status.sequence;
+    bool was_online = s_status.online;
+#endif
+    memcpy(s_dmx_universe, &p[ARTNET_DMX_HEADER_LEN], dmx_len);
     if (dmx_len < ARTNET_DMX_CHANNELS) {
         memset(&s_dmx_universe[dmx_len], 0, ARTNET_DMX_CHANNELS - dmx_len);
     }
     *out_became_online = !s_status.online;
     s_status.dmx_len = dmx_len;
     s_status.sequence = sequence;
-    s_status.priority = priority;
+    s_status.priority = physical;
     s_status.online = true;
     s_status.last_rx_us = now_us;
     s_status.rx_dmx_packets++;
     s_status.source_ip = src_ip;
-    memcpy(s_status.source_name, &p[44], ARTNET_SOURCE_NAME_LEN);
-    s_status.source_name[ARTNET_SOURCE_NAME_LEN - 1] = '\0';
+    snprintf(s_status.source_name, sizeof(s_status.source_name), "Art-Net (" IPSTR ")", IP2STR(&src_ip));
     taskEXIT_CRITICAL(&s_bb_mux);
 
-#if SACN_DEBUG_RX
-    ESP_LOGI(TAG, "RX sACN from " IPSTR " (universe=%u, prio=%u, seq=%u, len=%u, ch1..4=[%u,%u,%u,%u])",
-             IP2STR(&src_ip), (unsigned)universe, (unsigned)priority, (unsigned)sequence,
-             (unsigned)dmx_len,
-             (dmx_len > 0) ? (unsigned)p[126] : 0U,
-             (dmx_len > 1) ? (unsigned)p[127] : 0U,
-             (dmx_len > 2) ? (unsigned)p[128] : 0U,
-             (dmx_len > 3) ? (unsigned)p[129] : 0U);
+#if ARTNET_TIMING_PROBE
+    if (s_probe.prev_rx_us > 0) {
+        int64_t dt_us = now_us - s_probe.prev_rx_us;
+        if (dt_us < 0) {
+            dt_us = 0;
+        }
+        uint32_t dt = (uint32_t)dt_us;
+        if (s_probe.count == 0 || dt < s_probe.dt_min_us) {
+            s_probe.dt_min_us = dt;
+        }
+        if (dt > s_probe.dt_max_us) {
+            s_probe.dt_max_us = dt;
+        }
+        s_probe.dt_sum_us += dt;
+        s_probe.count++;
+        if (dt < 5000U) {
+            s_probe.burst_lt_5ms++;
+        } else if (dt > 45000U) {
+            s_probe.late_gt_45ms++;
+        }
+    }
+    s_probe.prev_rx_us = now_us;
+
+    if (was_online && sequence != 0 && prev_seq != 0) {
+        uint8_t expected = (prev_seq == 255) ? 1 : (uint8_t)(prev_seq + 1);
+        if (sequence != expected && sequence != (uint8_t)(prev_seq + 1)) {
+            s_probe.seq_gaps++;
+        }
+    }
+
+    uint8_t ch1 = (dmx_len > 0) ? p[ARTNET_DMX_HEADER_LEN] : 0;
+    if (s_probe.has_prev_ch1) {
+        uint8_t step = (ch1 >= s_probe.prev_ch1) ? (ch1 - s_probe.prev_ch1) : (s_probe.prev_ch1 - ch1);
+        if (step > 0) {
+            s_probe.ch1_changes++;
+            if (step > s_probe.ch1_max_step) {
+                s_probe.ch1_max_step = step;
+            }
+        }
+    }
+    s_probe.prev_ch1 = ch1;
+    s_probe.has_prev_ch1 = true;
+#endif
+
+#if ARTNET_DEBUG_RX
+    ESP_LOGI(TAG, "RX ArtDmx from " IPSTR " (uni=%u, seq=%u, len=%u, ch1..4=[%u,%u,%u,%u])",
+             IP2STR(&src_ip), (unsigned)universe, (unsigned)sequence, (unsigned)dmx_len,
+             (dmx_len > 0) ? (unsigned)p[18] : 0U,
+             (dmx_len > 1) ? (unsigned)p[19] : 0U,
+             (dmx_len > 2) ? (unsigned)p[20] : 0U,
+             (dmx_len > 3) ? (unsigned)p[21] : 0U);
 #endif
 
     return true;
@@ -375,57 +509,39 @@ static void artnet_task(void *arg)
     (void)arg;
 
     int sock = -1;
-    uint16_t joined_universe = 0;
     uint32_t fps_counter = 0;
     uint32_t stats_seconds = 0;
+    uint32_t probe_seconds = 0;
     (void)stats_seconds;
+    (void)probe_seconds;
     int64_t fps_window_start_us = esp_timer_get_time();
 
-    ESP_LOGI(TAG, "TaskArtNet (sACN) started on Core %d", xPortGetCoreID());
+    ESP_LOGI(TAG, "TaskArtNet (Art-Net v4, UDP %d) started on Core %d",
+             ARTNET_UDP_PORT, xPortGetCoreID());
 
     while (1) {
         if (!s_net_up) {
             if (sock >= 0) {
-                close_sacn_socket(&sock);
-                joined_universe = 0;
+                close_artnet_socket(&sock);
             }
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(500));
             continue;
         }
 
         if (sock < 0) {
-            sock = open_sacn_socket();
+            sock = open_artnet_socket();
             if (sock < 0) {
                 vTaskDelay(pdMS_TO_TICKS(1000));
                 continue;
             }
-            joined_universe = 0;
             fps_counter = 0;
             fps_window_start_us = esp_timer_get_time();
         }
 
-        /* (Re-)join multicast group if the configured universe changed */
         uint16_t target_universe;
         taskENTER_CRITICAL(&s_bb_mux);
         target_universe = s_status.universe;
         taskEXIT_CRITICAL(&s_bb_mux);
-
-        if (target_universe != joined_universe) {
-            if (joined_universe != 0) {
-                sacn_join_universe(sock, joined_universe, false);
-                go_offline("universe changed");
-            }
-            if (sacn_join_universe(sock, target_universe, true)) {
-                bool first = (joined_universe == 0);
-                joined_universe = target_universe;
-                if (first) {
-                    esp_event_post(ARTNET_EVENTS, ARTNET_EVENT_STARTED, NULL, 0, 0);
-                }
-            } else {
-                vTaskDelay(pdMS_TO_TICKS(1000));
-                continue;
-            }
-        }
 
         struct sockaddr_in from_addr;
         socklen_t from_len = sizeof(from_addr);
@@ -435,22 +551,36 @@ static void artnet_task(void *arg)
         int64_t now_us = esp_timer_get_time();
 
         if (rx_len > 0) {
-            bool became_online = false;
-            bool terminated = false;
+            bool got_valid_dmx = false;
 
-            if (handle_sacn_packet(rx_len, &from_addr, target_universe, now_us,
-                                   &became_online, &terminated)) {
-                fps_counter++;
+            /* Process packet and drain any back-to-back queued packets in the socket buffer
+             * so TaskDmxOut immediately outputs the latest frame. */
+            do {
+                bool became_online = false;
+                if (handle_artnet_packet(sock, rx_len, &from_addr, target_universe, now_us,
+                                         &became_online)) {
+                    fps_counter++;
+                    got_valid_dmx = true;
 
-                if (became_online) {
-                    esp_ip4_addr_t src_ip = { .addr = from_addr.sin_addr.s_addr };
-                    ESP_LOGI(TAG, "sACN ONLINE (universe %u, src=" IPSTR ", name='%.63s')",
-                             (unsigned)target_universe, IP2STR(&src_ip), (const char *)&s_rx_buf[44]);
-                    esp_event_post(ARTNET_EVENTS, ARTNET_EVENT_ONLINE,
-                                   &src_ip, sizeof(src_ip), 0);
+                    if (became_online) {
+                        esp_ip4_addr_t src_ip = { .addr = from_addr.sin_addr.s_addr };
+                        ESP_LOGI(TAG, "Art-Net ONLINE (universe %u, src=" IPSTR ")",
+                                 (unsigned)target_universe, IP2STR(&src_ip));
+                        esp_event_post(ARTNET_EVENTS, ARTNET_EVENT_ONLINE,
+                                       &src_ip, sizeof(src_ip), 0);
+                    }
                 }
-            } else if (terminated) {
-                go_offline("stream terminated");
+
+                from_len = sizeof(from_addr);
+                rx_len = recvfrom(sock, s_rx_buf, sizeof(s_rx_buf), MSG_DONTWAIT,
+                                  (struct sockaddr *)&from_addr, &from_len);
+                if (rx_len > 0) {
+                    now_us = esp_timer_get_time();
+                }
+            } while (rx_len > 0);
+
+            if (got_valid_dmx) {
+                dmx_engine_notify_new_frame();
             }
         }
 
@@ -465,13 +595,43 @@ static void artnet_task(void *arg)
             fps_counter = 0;
             fps_window_start_us = now_us;
 
-#if SACN_STATS_INTERVAL_S > 0
-            if (++stats_seconds >= SACN_STATS_INTERVAL_S) {
+#if ARTNET_TIMING_PROBE
+            if (++probe_seconds >= ARTNET_PROBE_INTERVAL_S) {
+                probe_seconds = 0;
+                if (s_probe.count > 0) {
+                    uint32_t avg_us = (uint32_t)(s_probe.dt_sum_us / s_probe.count);
+                    ESP_LOGI(TAG,
+                             "[PROBE-RX] pkts=%lu dt_ms(min/avg/max)=%.2f/%.2f/%.2f "
+                             "burst(<5ms)=%lu late(>45ms)=%lu seq_gaps=%lu "
+                             "ch1=%u(changes=%lu,max_step=%u)",
+                             (unsigned long)s_probe.count,
+                             (double)s_probe.dt_min_us / 1000.0,
+                             (double)avg_us / 1000.0,
+                             (double)s_probe.dt_max_us / 1000.0,
+                             (unsigned long)s_probe.burst_lt_5ms,
+                             (unsigned long)s_probe.late_gt_45ms,
+                             (unsigned long)s_probe.seq_gaps,
+                             (unsigned)s_probe.prev_ch1,
+                             (unsigned long)s_probe.ch1_changes,
+                             (unsigned)s_probe.ch1_max_step);
+                }
+                int64_t keep_prev_us = s_probe.prev_rx_us;
+                uint8_t keep_prev_ch1 = s_probe.prev_ch1;
+                bool keep_has_ch1 = s_probe.has_prev_ch1;
+                memset(&s_probe, 0, sizeof(s_probe));
+                s_probe.prev_rx_us = keep_prev_us;
+                s_probe.prev_ch1 = keep_prev_ch1;
+                s_probe.has_prev_ch1 = keep_has_ch1;
+            }
+#endif
+
+#if ARTNET_STATS_INTERVAL_S > 0
+            if (++stats_seconds >= ARTNET_STATS_INTERVAL_S) {
                 stats_seconds = 0;
                 artnet_status_t st;
                 artnet_get_status(&st);
                 if (st.online) {
-                    ESP_LOGI(TAG, "sACN stats: universe=%u src=" IPSTR " fps=%lu rx=%lu dropped=%lu ch1..4=[%u,%u,%u,%u]",
+                    ESP_LOGI(TAG, "Art-Net stats: uni=%u src=" IPSTR " fps=%lu rx=%lu dropped=%lu ch1..4=[%u,%u,%u,%u]",
                              (unsigned)st.universe, IP2STR(&st.source_ip),
                              (unsigned long)st.fps, (unsigned long)st.rx_dmx_packets,
                              (unsigned long)st.rx_dropped_packets,
@@ -511,9 +671,9 @@ esp_err_t artnet_init(void)
     memset(s_dmx_universe, 0, sizeof(s_dmx_universe));
     memset(&s_status, 0, sizeof(s_status));
 
-    s_status.universe = (cfg.artnet_universe >= SACN_UNIVERSE_MIN && cfg.artnet_universe <= SACN_UNIVERSE_MAX)
-                        ? cfg.artnet_universe : 1;
-    s_failover_timeout_ms = (cfg.failover_timeout_ms >= 100) ? cfg.failover_timeout_ms : SACN_DEFAULT_TIMEOUT;
+    /* Default to Art-Net Universe 0 (legacy sACN config stored 1 as default) */
+    s_status.universe = (cfg.artnet_universe == 1) ? 0 : (cfg.artnet_universe & ARTNET_UNIVERSE_MAX);
+    s_failover_timeout_ms = (cfg.failover_timeout_ms >= 3000) ? cfg.failover_timeout_ms : ARTNET_DEFAULT_TIMEOUT_MS;
 
     wifi_mgr_state_t wifi_state = wifi_manager_get_state();
     s_net_up = (wifi_state == WIFI_MGR_STATE_CONNECTED || wifi_state == WIFI_MGR_STATE_AP_MODE);
@@ -528,22 +688,22 @@ esp_err_t artnet_init(void)
         return ESP_ERR_NO_MEM;
     }
 
-    ESP_LOGI(TAG, "Initialized sACN/E1.31 (Core 0, universe=%u, failover=%u ms)",
-             (unsigned)s_status.universe, (unsigned)s_failover_timeout_ms);
+    ESP_LOGI(TAG, "Initialized Art-Net v4 (Core 0, UDP %d, universe=%u, failover=%u ms)",
+             ARTNET_UDP_PORT, (unsigned)s_status.universe, (unsigned)s_failover_timeout_ms);
     return ESP_OK;
 }
 
-esp_err_t artnet_set_universe(uint16_t universe_1_based)
+esp_err_t artnet_set_universe(uint16_t universe_0_based)
 {
-    if (universe_1_based < SACN_UNIVERSE_MIN || universe_1_based > SACN_UNIVERSE_MAX) {
+    if (universe_0_based > ARTNET_UNIVERSE_MAX) {
         return ESP_ERR_INVALID_ARG;
     }
 
     taskENTER_CRITICAL(&s_bb_mux);
-    s_status.universe = universe_1_based;
+    s_status.universe = universe_0_based;
     taskEXIT_CRITICAL(&s_bb_mux);
 
-    ESP_LOGI(TAG, "Universe set to %u", (unsigned)universe_1_based);
+    ESP_LOGI(TAG, "Art-Net Universe set to %u", (unsigned)universe_0_based);
     return ESP_OK;
 }
 
@@ -598,6 +758,18 @@ void artnet_get_dmx(uint8_t *out_dmx_512, bool *out_online)
     }
     if (out_online != NULL) {
         *out_online = s_status.online;
+    }
+    taskEXIT_CRITICAL(&s_bb_mux);
+}
+
+void artnet_get_last_rx_timing(int64_t *out_rx_us, uint32_t *out_packet_id)
+{
+    taskENTER_CRITICAL(&s_bb_mux);
+    if (out_rx_us != NULL) {
+        *out_rx_us = s_status.last_rx_us;
+    }
+    if (out_packet_id != NULL) {
+        *out_packet_id = s_status.rx_dmx_packets;
     }
     taskEXIT_CRITICAL(&s_bb_mux);
 }

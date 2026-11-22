@@ -53,7 +53,7 @@ static void init_defaults_in_ram(void)
     s_device_cfg.failover_timeout_ms     = 1500;
     s_device_cfg.default_fallback_scene  = 1;
     s_device_cfg.auto_fade_on_failover   = true;
-    s_device_cfg.artnet_universe         = 1;
+    s_device_cfg.artnet_universe         = 0;
     s_device_cfg.last_active_scene       = 1;
     s_device_cfg.wifi_enabled            = true;
     s_device_cfg.wifi_mode               = 0;
