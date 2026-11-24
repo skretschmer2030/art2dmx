@@ -38,6 +38,6 @@
   "containerEnv": {
     "SSH_AUTH_SOCK": "/root/.ssh/agent.sock"
   },
-  "postCreateCommand": "git config --global --add safe.directory /workspaces/art2dmx",
+  "postCreateCommand": "git config --global --add safe.directory /workspaces/art2dmx && git config --global core.sshCommand 'ssh -F /dev/null'",
   "userEnvProbe": "loginInteractiveShell"
 }
