@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Simon Kretschmer
+
 // Implementations of EEZ Studio "Actions" (declared in actions.h).
 // This file lives OUTSIDE main/ui_*/ so EEZ Studio's Build never overwrites it.
 // Add one function here for every new Action you create in EEZ Studio.

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Simon Kretschmer
+
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     if(CONFIG_ART2DMX_BOARD_GUITION_4848S040)
         set(BOARD_DIR "boards/guition_4848s040")

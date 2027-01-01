@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Simon Kretschmer
+
 #ifndef UI_CUSTOM_H
 #define UI_CUSTOM_H
 

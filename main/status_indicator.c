@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Simon Kretschmer
+
 #include "status_indicator.h"
 
 #include <stdbool.h>

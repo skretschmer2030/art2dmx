@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Simon Kretschmer
+
 #include "ui_custom.h"
 #include "actions.h"
 #include "screens.h"

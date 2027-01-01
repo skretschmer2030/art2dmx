@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Simon Kretschmer
 """
 sACN (E1.31) -> Unicast Art-Net v4 Bridge with Tkinter Status GUI
 =================================================================

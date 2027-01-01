@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Simon Kretschmer
+
 #include "web_server.h"
 #include "storage_service.h"
 

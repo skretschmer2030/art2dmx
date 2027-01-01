@@ -1,4 +1,6 @@
 @echo off
+:: SPDX-License-Identifier: MIT
+:: Copyright (c) 2026 Simon Kretschmer
 REM ============================================================================
 REM One-time installer for art2dmx sACN -> Unicast Art-Net Bridge on Windows.
 REM 1. Unblocks files (removes Windows "Herausgeber konnte nicht identifiziert

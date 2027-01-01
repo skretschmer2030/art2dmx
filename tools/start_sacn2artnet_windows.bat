@@ -1,4 +1,6 @@
 @echo off
+:: SPDX-License-Identifier: MIT
+:: Copyright (c) 2026 Simon Kretschmer
 REM Launch art2dmx sACN -> Unicast Art-Net Bridge GUI on Windows.
 REM Automatically tries pyw (Windows Python Launcher), pythonw, py, or python.
 REM To run at Windows login: press Win+R, type shell:startup, and create a shortcut to this .bat file.
