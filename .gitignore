@@ -1,6 +1,7 @@
 # ESP-IDF build & config artifacts
 build/
 build_*/
+release/
 sdkconfig
 sdkconfig.old
 sdkconfig.*
