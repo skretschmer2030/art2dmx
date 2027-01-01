@@ -1,8 +1,20 @@
+# ESP-IDF build & config artifacts
 build/
+build_*/
 sdkconfig
 sdkconfig.old
+sdkconfig.*
+!sdkconfig.defaults
+!sdkconfig.defaults.*
 managed_components/
 dependencies.lock
+
+# Editor & tool state
 .vscode/
-tools/__pycache__
-tools/eez-studio-mcp-main
+eez/*/*.eez-project-ui-state
+tools/__pycache__/
+tools/eez-studio-mcp-main/
+
+# Local / non-redistributable assets
+doc/showfile/
+doc/guition-esp32-s3-4848s040.jpg

@@ -36,7 +36,7 @@
     - Every style in `lvglStyles.styles` is filtered in EEZ Studio's dropdown by its `"forWidgetType"` (`LVGLScreenWidget`, `LVGLPanelWidget`, `LVGLButtonWidget`, `LVGLUserWidgetWidget`, etc.).
 
 ## 3. Container vs. WSL File Ownership (`EPERM` Prevention)
-- The container tools (`write_file`, `edit_file`) create files as `root:root`, while the user runs EEZ Studio on the host/WSL as user `simon` (which maps to the UID/GID of `/workspaces/art2dmx/CMakeLists.txt`).
+- The container tools (`write_file`, `edit_file`) create files as `root:root`, while EEZ Studio runs on the host/WSL as the regular host user (matching the UID/GID of `/workspaces/art2dmx/CMakeLists.txt`).
 - **Rule:** After creating or modifying any files in `/workspaces/art2dmx/main`, `/workspaces/art2dmx/eez`, or `/workspaces/art2dmx/doc`, ALWAYS restore ownership to match `/workspaces/art2dmx/CMakeLists.txt` (requires `BypassSandbox: true` due to user-namespace mapping in the sandbox):
   ```bash
   chown -R --reference=/workspaces/art2dmx/CMakeLists.txt /workspaces/art2dmx/main /workspaces/art2dmx/eez /workspaces/art2dmx/doc
