@@ -5,64 +5,11 @@
 #include "esp_err.h"
 #include "esp_lcd_types.h"
 #include "lvgl.h"
+#include "board_config.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/**
- * @brief Guition ESP32-4848S040 Display Specifications (4.0" 480x480 Square IPS)
- */
-#define DISPLAY_WIDTH               480
-#define DISPLAY_HEIGHT              480
-
-/**
- * @brief ST7701S 3-Wire 9-bit SPI Initialization Pins
- */
-#define DISPLAY_PIN_SPI_CS          39
-#define DISPLAY_PIN_SPI_SCK         48
-#define DISPLAY_PIN_SPI_SDA         47
-
-/**
- * @brief 16-bit RGB Parallel Interface Pins (RGB565)
- */
-#define DISPLAY_PIN_HSYNC           16
-#define DISPLAY_PIN_VSYNC           17
-#define DISPLAY_PIN_DE              18
-#define DISPLAY_PIN_PCLK            21
-
-// Blue [B0..B4]
-#define DISPLAY_PIN_B0              4
-#define DISPLAY_PIN_B1              5
-#define DISPLAY_PIN_B2              6
-#define DISPLAY_PIN_B3              7
-#define DISPLAY_PIN_B4              15
-
-// Green [G0..G5]
-#define DISPLAY_PIN_G0              8
-#define DISPLAY_PIN_G1              20
-#define DISPLAY_PIN_G2              3
-#define DISPLAY_PIN_G3              46
-#define DISPLAY_PIN_G4              9
-#define DISPLAY_PIN_G5              10
-
-// Red [R0..R4]
-#define DISPLAY_PIN_R0              11
-#define DISPLAY_PIN_R1              12
-#define DISPLAY_PIN_R2              13
-#define DISPLAY_PIN_R3              14
-#define DISPLAY_PIN_R4              0
-
-/**
- * @brief Backlight PWM Pin
- */
-#define DISPLAY_PIN_BL              38
-
-/**
- * @brief GT911 Capacitive Touch I2C Pins
- */
-#define TOUCH_PIN_I2C_SDA           19
-#define TOUCH_PIN_I2C_SCL           45
 
 /**
  * @brief Helper macro to pack 8-bit R, G, B into 16-bit RGB565
@@ -70,7 +17,7 @@ extern "C" {
 #define RGB565(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | (((b) & 0xF8) >> 3)))
 
 /**
- * @brief Initialize the ST7701S RGB panel, backlight, and GT911 touch controller.
+ * @brief Initialize the board display panel, backlight, and touch controller.
  *
  * @param[out] out_panel Optional pointer to receive the `esp_lcd_panel_handle_t`
  * @return ESP_OK on success
@@ -78,7 +25,7 @@ extern "C" {
 esp_err_t display_init(esp_lcd_panel_handle_t *out_panel);
 
 /**
- * @brief Initialize LVGL 9.x, bind the 480x480 RGB display and GT911 touch input,
+ * @brief Initialize LVGL 9.x, bind the board display and touch input,
  *        and start the LVGL background task.
  *
  * @return ESP_OK on success

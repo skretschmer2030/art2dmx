@@ -1,0 +1,17 @@
+menu "art2dmx Board Configuration"
+
+    choice ART2DMX_BOARD
+        prompt "Target Board"
+        default ART2DMX_BOARD_GUITION_4848S040
+        help
+            Select the hardware board and matching display/UI profile.
+
+        config ART2DMX_BOARD_GUITION_4848S040
+            bool "Guition ESP32-4848S040 (ESP32-S3, 4.0\" 480x480 RGB)"
+            depends on IDF_TARGET_ESP32S3
+            help
+                Guition ESP32-4848S040 with ST7701S 480x480 RGB565 IPS display,
+                GT911 capacitive touch, and DMX512 output on rear header H1.
+    endchoice
+
+endmenu

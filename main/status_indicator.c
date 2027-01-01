@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "lvgl.h"
 #include "esp_timer.h"
-#include "ui/screens.h"
+#include "screens.h"
 #include "artnet.h"
 #include "scene_manager.h"
 

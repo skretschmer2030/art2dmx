@@ -1,10 +1,10 @@
-// Implementations of EEZ Studio "Actions" (declared in ui/actions.h).
-// This file lives OUTSIDE main/ui/ so EEZ Studio's Build never overwrites it.
+// Implementations of EEZ Studio "Actions" (declared in actions.h).
+// This file lives OUTSIDE main/ui_*/ so EEZ Studio's Build never overwrites it.
 // Add one function here for every new Action you create in EEZ Studio.
 
-#include "ui/actions.h"
-#include "ui/ui.h"
-#include "ui/screens.h"
+#include "actions.h"
+#include "ui.h"
+#include "screens.h"
 #include "wifi_manager.h"
 #include "artnet.h"
 #include "scene_manager.h"

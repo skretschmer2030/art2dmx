@@ -3,6 +3,7 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_psram.h"
+#include "board_config.h"
 #include "display.h"
 #include "storage_service.h"
 #include "wifi_manager.h"
@@ -17,7 +18,7 @@ static const char *TAG = "art2dmx";
 
 void app_main(void)
 {
-    ESP_LOGI(TAG, "art2dmx starting on Guition ESP32-4848S040 (ESP32-S3)");
+    ESP_LOGI(TAG, "art2dmx starting on %s", BOARD_NAME);
     ESP_LOGI(TAG, "PSRAM size: %u bytes", (unsigned)esp_psram_get_size());
 
     // 1. Initialize NVS + SPIFFS persistence and start TaskStorage on Core 1

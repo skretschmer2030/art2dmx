@@ -13,6 +13,7 @@
 #include "soc/gpio_struct.h"
 
 #include "esp_timer.h"
+#include "board_config.h"
 #include "artnet.h"
 #include "scene_manager.h"
 
@@ -21,10 +22,6 @@ static const char *TAG = "dmx_engine";
 /* Set to 1 to measure UDP-to-DMX-Break latency, DMX frame interval, and ch1 step smoothness */
 #define DMX_TIMING_PROBE    0
 #define DMX_PROBE_FRAMES    120             /* Log summary every 120 DMX frames (~3-4 s) */
-
-#define DMX_UART_NUM        UART_NUM_1
-#define DMX_TX_PIN          GPIO_NUM_40     /* Pin 6 (L1) on rear 2x4 header */
-#define DMX_DE_PIN          GPIO_NUM_2      /* Pin 7 (L2) on rear 2x4 header (HIGH = TX) */
 
 #define DMX_FRAME_SIZE      (1 + DMX_UNIVERSE_SIZE) /* Start Code 0x00 + 512 channels */
 #define DMX_PERIOD_MS       25              /* 40 Hz */
@@ -47,8 +44,13 @@ static void dmx_out_task(void *arg)
 {
     (void)arg;
 
+#if DMX_HAS_DE_PIN
     ESP_LOGI(TAG, "TaskDmxOut started on Core %d (40 Hz, TX=GPIO%d, DE=GPIO%d)",
              xPortGetCoreID(), (int)DMX_TX_PIN, (int)DMX_DE_PIN);
+#else
+    ESP_LOGI(TAG, "TaskDmxOut started on Core %d (40 Hz, TX=GPIO%d, auto-direction)",
+             xPortGetCoreID(), (int)DMX_TX_PIN);
+#endif
 
     TickType_t last_wake = xTaskGetTickCount();
     const TickType_t period_ticks = pdMS_TO_TICKS(DMX_PERIOD_MS);
@@ -198,6 +200,7 @@ esp_err_t dmx_engine_init(void)
 
     memset(s_tx_frame, 0, sizeof(s_tx_frame));
 
+#if DMX_HAS_DE_PIN
     /* Drive MAX485 DE + /RE permanently HIGH for transmit mode */
     gpio_config_t de_cfg = {
         .pin_bit_mask = (1ULL << DMX_DE_PIN),
@@ -208,6 +211,7 @@ esp_err_t dmx_engine_init(void)
     };
     ESP_RETURN_ON_ERROR(gpio_config(&de_cfg), TAG, "DE GPIO config failed");
     ESP_RETURN_ON_ERROR(gpio_set_level(DMX_DE_PIN, 1), TAG, "DE GPIO set level failed");
+#endif
 
     uart_config_t uart_cfg = {
         .baud_rate  = 250000,

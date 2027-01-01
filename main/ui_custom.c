@@ -1,6 +1,6 @@
 #include "ui_custom.h"
-#include "ui/actions.h"
-#include "ui/screens.h"
+#include "actions.h"
+#include "screens.h"
 #include "display.h"
 #include "storage_service.h"
 #include "wifi_manager.h"

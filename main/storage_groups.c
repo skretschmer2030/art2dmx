@@ -9,7 +9,7 @@
 static const char *TAG = "storage_groups";
 
 #define GROUPS_JSON_PATH    "/spiffs/groups.json"
-#define GROUPS_JSON_VERSION 2
+#define GROUPS_JSON_VERSION 3
 
 /* --------------------------------------------------------------------------
  * Default Fixture Groups (from dot2 showfile)
@@ -50,11 +50,12 @@ void storage_groups_init_defaults(fixture_group_t groups[STORAGE_MAX_GROUPS])
     groups[3].ranges[0] = (dmx_channel_range_t){ .start = 49,  .end = 88  };
     groups[3].range_count = 1;
 
-    // Back: Back Light 1..4 (LED Silent Par 6 QCL, 1..24)
+    // Back: Back Light 1..4 (LED Silent Par 6 QCL, 1..24) + 4 additional backlights (203..215, 216..228, 229..241, 242..254)
     groups[4].id = 5;
     snprintf(groups[4].name, sizeof(groups[4].name), "Back");
     groups[4].ranges[0] = (dmx_channel_range_t){ .start = 1,   .end = 24  };
-    groups[4].range_count = 1;
+    groups[4].ranges[1] = (dmx_channel_range_t){ .start = 203, .end = 254 };
+    groups[4].range_count = 2;
 
     // Effect: Effect Light 1..4 (SeParQuad, 25..48) + xBrick 1..2 (141..166)
     groups[5].id = 6;

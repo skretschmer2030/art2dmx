@@ -10,7 +10,7 @@ extern "C" {
 
 #define STORAGE_MAX_SCENES          16
 #define STORAGE_MAX_GROUPS          6
-#define STORAGE_MAX_RANGES          4
+#define STORAGE_MAX_RANGES          8
 #define STORAGE_MAX_SINGLE_CHS      4
 #define DMX_UNIVERSE_SIZE           512
 #define DMX_MASK_BYTES              64
